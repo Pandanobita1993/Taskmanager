@@ -30,9 +30,14 @@ const DEFAULT_ANCHORS: MascotAnchors = {
 
 const MASCOT_ANCHORS: Record<string, MascotAnchors> = {
   capybara: {
-    headTop: { x: 43.9, y: 7.5, w: 46 },
-    eyes: { x: 43.9, y: 36.5, w: 62 },
-    side: { x: 84, y: 74, w: 30 },
+    headTop: { x: 47.1, y: 9.5, w: 46 },
+    eyes: { x: 47.1, y: 30.5, w: 57 },
+    side: { x: 85, y: 73, w: 30 },
+  },
+  capybara_feminine: {
+    headTop: { x: 47.0, y: 9.5, w: 46 },
+    eyes: { x: 47.0, y: 29.8, w: 59 },
+    side: { x: 85, y: 73, w: 30 },
   },
   rat: {
     headTop: { x: 49.3, y: 14.0, w: 44 },
