@@ -30,7 +30,7 @@ export const SPRITE_MASCOTS: ReadonlySet<string> = new Set([
  * Khi đổi giới tính/trang phục sẽ đổi thẳng sprite thay vì chỉ dán nơ/lông mi SVG.
  */
 export const VARIANT_SPRITE_MAP: Readonly<Record<string, ReadonlyArray<MascotVariant>>> = {
-  tiger: ['feminine', 'office_chic'],
+  tiger: ['feminine'],
 };
 
 export function hasDedicatedVariantSprite(mascotType: string, variant?: MascotVariant): boolean {
