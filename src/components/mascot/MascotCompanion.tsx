@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Check, Flame, Moon, Pencil, Sparkles, Sun, X } from 'lucide-react';
 import type { UserProfile } from '../../lib/profile';
 import {
+  ENABLE_EGG_INCUBATION,
   MASCOT_ACCESSORIES,
   MASCOT_CELEBRATE_EVENT,
   MASCOT_MOODS,
@@ -189,7 +190,7 @@ const MascotCompanionInner: React.FC<{ profile: UserProfile; userKey: string }> 
     setShowBubble(true);
   };
 
-  const isEggUnhatched = Boolean(state.eggIncubation && !state.eggIncubation.hatched);
+  const isEggUnhatched = ENABLE_EGG_INCUBATION && Boolean(state.eggIncubation && !state.eggIncubation.hatched);
 
   const handleAccessoryClick = (id: MascotAccessoryId) => {
     const res = unlockOrEquipAccessory(userKey, id, profile.fullName);
@@ -436,14 +437,16 @@ const MascotCompanionInner: React.FC<{ profile: UserProfile; userKey: string }> 
                         Chọn linh vật ({MASCOT_SPECIES.length} bé)
                       </p>
                       <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={handleResetEgg}
-                          title="Nhận quả trứng ngẫu nhiên mới để ấp lại 5 ngày"
-                          className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition"
-                        >
-                          🥚 Ấp trứng
-                        </button>
+                        {ENABLE_EGG_INCUBATION && (
+                          <button
+                            type="button"
+                            onClick={handleResetEgg}
+                            title="Nhận quả trứng ngẫu nhiên mới để ấp lại 5 ngày"
+                            className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition"
+                          >
+                            🥚 Ấp trứng
+                          </button>
+                        )}
                         <div className="inline-flex rounded-lg bg-gray-100 p-0.5 border border-gray-200">
                           <button
                             type="button"
@@ -454,7 +457,7 @@ const MascotCompanionInner: React.FC<{ profile: UserProfile; userKey: string }> 
                                 : 'text-gray-500 hover:text-gray-700'
                             }`}
                           >
-                            ✨ Mặc định
+                            👔 Nam
                           </button>
                           <button
                             type="button"
@@ -465,7 +468,7 @@ const MascotCompanionInner: React.FC<{ profile: UserProfile; userKey: string }> 
                                 : 'text-gray-500 hover:text-pink-600'
                             }`}
                           >
-                            🌸 Nữ tính
+                            🌸 Nữ
                           </button>
                         </div>
                       </div>
@@ -596,7 +599,7 @@ const MascotCompanionInner: React.FC<{ profile: UserProfile; userKey: string }> 
               accessory={state.equippedAccessory}
               variant={state.mascotVariant || 'default'}
               eggIncubation={state.eggIncubation}
-              size={118}
+              size={84}
               withBadgeBg={false}
               isPetting={isPetting}
             />
@@ -608,7 +611,7 @@ const MascotCompanionInner: React.FC<{ profile: UserProfile; userKey: string }> 
               accessory={state.equippedAccessory}
               variant={state.mascotVariant || 'default'}
               eggIncubation={state.eggIncubation}
-              size={72}
+              size={58}
               withBadgeBg={false}
               isPetting={isPetting}
             />
@@ -645,8 +648,8 @@ const MascotCompanionInner: React.FC<{ profile: UserProfile; userKey: string }> 
             type="button"
             onClick={handlePet}
             className="bg-[#FFFBEB] hover:bg-rose-50 border border-amber-300 hover:border-rose-300 text-xs px-1.5 py-0.5 rounded-full shadow-sm transition hover:scale-110"
-            title="Xoa đầu bé Capybara"
-            aria-label="Xoa đầu bé Capybara"
+            title={`Xoa đầu ${state.petName}`}
+            aria-label={`Xoa đầu ${state.petName}`}
           >
             🧡
           </button>

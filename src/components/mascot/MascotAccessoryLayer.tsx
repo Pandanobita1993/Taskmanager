@@ -45,9 +45,14 @@ const MASCOT_ANCHORS: Record<string, MascotAnchors> = {
     side: { x: 84, y: 74, w: 30 },
   },
   tiger: {
-    headTop: { x: 43.6, y: 6.5, w: 46 },
-    eyes: { x: 43.6, y: 32.6, w: 54 },
-    side: { x: 84, y: 74, w: 30 },
+    headTop: { x: 42.4, y: 9.9, w: 46 },
+    eyes: { x: 42.4, y: 34.3, w: 51 },
+    side: { x: 85, y: 73, w: 30 },
+  },
+  tiger_feminine: {
+    headTop: { x: 42.6, y: 9.9, w: 46 },
+    eyes: { x: 42.6, y: 34.2, w: 52 },
+    side: { x: 85, y: 73, w: 30 },
   },
   cat: {
     headTop: { x: 47.4, y: 10.5, w: 44 },
@@ -375,18 +380,22 @@ interface MascotAccessoryLayerProps {
   mascotType: string;
   accessory?: MascotAccessoryId;
   variant?: MascotVariant;
+  /** True when the active variant already swaps to a dedicated sprite (skip generic SVG bow/lashes). */
+  hasDedicatedVariantSprite?: boolean;
 }
 
 export const MascotAccessoryLayer: React.FC<MascotAccessoryLayerProps> = ({
   mascotType,
   accessory = 'none',
   variant = 'default',
+  hasDedicatedVariantSprite = false,
 }) => {
-  const isFeminine = variant === 'feminine';
+  const showGenericFeminineOverlay = variant === 'feminine' && !hasDedicatedVariantSprite;
   const hasAccessory = Boolean(accessory && accessory !== 'none');
-  if (!isFeminine && !hasAccessory) return null;
+  if (!showGenericFeminineOverlay && !hasAccessory) return null;
 
-  const anchors = MASCOT_ANCHORS[mascotType] || DEFAULT_ANCHORS;
+  const anchorKey = hasDedicatedVariantSprite ? `${mascotType}_${variant}` : mascotType;
+  const anchors = MASCOT_ANCHORS[anchorKey] || MASCOT_ANCHORS[mascotType] || DEFAULT_ANCHORS;
   const slot: AnchorPoint =
     accessory === 'bucket_hat' || accessory === 'crown'
       ? anchors.headTop
@@ -394,11 +403,11 @@ export const MascotAccessoryLayer: React.FC<MascotAccessoryLayerProps> = ({
       ? anchors.eyes
       : anchors.side;
 
-  const showLashes = isFeminine && accessory !== 'sunglasses';
+  const showLashes = showGenericFeminineOverlay && accessory !== 'sunglasses';
 
   return (
     <>
-      {isFeminine && (
+      {showGenericFeminineOverlay && (
         <>
           {/* Eyelashes & rosy cheek glow aligned to the mascot's exact eye centroids */}
           <div

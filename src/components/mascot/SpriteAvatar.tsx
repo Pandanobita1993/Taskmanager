@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import type { MascotAccessoryId, MascotExpression, MascotVariant } from '../../lib/mascot';
 import { MascotAccessoryLayer } from './MascotAccessoryLayer';
 
-/** Linh vật đã có bộ ảnh sprite (public/mascot/<id>_open.png + <id>_closed.png). */
+/** Linh vật đã có bộ ảnh sprite (public/mascot/<id>_open.webp + <id>_closed.webp). */
 export const SPRITE_MASCOTS: ReadonlySet<string> = new Set([
   'capybara',
   'rat',
@@ -22,6 +22,15 @@ export const SPRITE_MASCOTS: ReadonlySet<string> = new Set([
   'rabbit',
   'penguin',
   'frog',
+]);
+
+/**
+ * Linh vật đã có bộ sprite trang phục riêng cho bản Nữ
+ * (public/mascot/<id>_feminine_open.webp + <id>_feminine_closed.webp).
+ * Khi đổi giới tính/trang phục sẽ đổi thẳng sprite thay vì chỉ dán nơ/lông mi SVG.
+ */
+export const VARIANT_SPRITE_MASCOTS: ReadonlySet<string> = new Set([
+  'tiger',
 ]);
 
 interface SpriteAvatarProps {
@@ -103,6 +112,8 @@ export const SpriteAvatar: React.FC<SpriteAvatarProps> = ({
 
   const eyesClosed = !hasEyeAccessory && (isSleeping || isCelebrating || isChill || blink);
   const base = import.meta.env.BASE_URL || '/';
+  const hasDedicatedFeminineSprite = variant === 'feminine' && VARIANT_SPRITE_MASCOTS.has(mascotType);
+  const spriteKey = hasDedicatedFeminineSprite ? `${mascotType}_feminine` : mascotType;
 
   const animClass = isCelebrating
     ? 'animate-capy-celebrate'
@@ -138,10 +149,11 @@ export const SpriteAvatar: React.FC<SpriteAvatarProps> = ({
       }}
     >
       <img
-        src={`${base}mascot/${mascotType}_open.png`}
+        src={`${base}mascot/${spriteKey}_open.webp`}
         alt={`Linh vật ${mascotType}`}
         width={size}
         height={size}
+        decoding="async"
         draggable={false}
         data-darkreader-ignore=""
         onError={onError}
@@ -149,11 +161,12 @@ export const SpriteAvatar: React.FC<SpriteAvatarProps> = ({
         style={{ ...imgStyle, opacity: eyesClosed ? 0 : 1 }}
       />
       <img
-        src={`${base}mascot/${mascotType}_closed.png`}
+        src={`${base}mascot/${spriteKey}_closed.webp`}
         alt=""
         aria-hidden="true"
         width={size}
         height={size}
+        decoding="async"
         draggable={false}
         data-darkreader-ignore=""
         onError={onError}
@@ -161,7 +174,12 @@ export const SpriteAvatar: React.FC<SpriteAvatarProps> = ({
         style={{ ...imgStyle, opacity: eyesClosed ? 1 : 0 }}
       />
 
-      <MascotAccessoryLayer mascotType={mascotType} accessory={accessory} variant={variant} />
+      <MascotAccessoryLayer
+        mascotType={mascotType}
+        accessory={accessory}
+        variant={variant}
+        hasDedicatedVariantSprite={hasDedicatedFeminineSprite}
+      />
 
       {isSleeping && (
         <span

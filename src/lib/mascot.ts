@@ -150,6 +150,7 @@ export function getMascotUserKey(profile: Pick<UserProfile, 'id' | 'fullName'> |
   return raw.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_');
 }
 
+export const ENABLE_EGG_INCUBATION = false;
 export const EGG_INCUBATION_DAYS = 5;
 export const ON_TIME_CHECKIN_CUTOFF = '08:05';
 
@@ -166,10 +167,19 @@ export function pickRandomMascotForUser(userKey: string): MascotType {
 export function createDefaultMascotState(staffName?: string, userKey?: string): MascotState {
   const shortName = staffName?.trim().split(/\s+/).slice(-1)[0];
   const mascotType = userKey ? pickRandomMascotForUser(userKey) : 'capybara';
+  const species = MASCOT_SPECIES.find((s) => s.id === mascotType) || MASCOT_SPECIES[0];
+  const defaultName = ENABLE_EGG_INCUBATION
+    ? shortName
+      ? `🥚 Trứng bí ẩn (${shortName})`
+      : '🥚 Trứng bí ẩn'
+    : shortName
+    ? `${species.defaultPetName} (${shortName})`
+    : species.defaultPetName;
+
   return {
     mascotType,
     mascotVariant: 'default',
-    petName: shortName ? `🥚 Trứng bí ẩn (${shortName})` : '🥚 Trứng bí ẩn',
+    petName: defaultName,
     tangerines: 10,
     streak: 0,
     lastCheckInDate: null,
@@ -177,12 +187,19 @@ export function createDefaultMascotState(staffName?: string, userKey?: string): 
     unlockedAccessories: ['none'],
     equippedAccessory: 'none',
     completedRewardsToday: 0,
-    eggIncubation: {
-      hatched: false,
-      streakDays: 0,
-      targetDays: EGG_INCUBATION_DAYS,
-      lastOnTimeDate: null,
-    },
+    eggIncubation: ENABLE_EGG_INCUBATION
+      ? {
+          hatched: false,
+          streakDays: 0,
+          targetDays: EGG_INCUBATION_DAYS,
+          lastOnTimeDate: null,
+        }
+      : {
+          hatched: true,
+          streakDays: EGG_INCUBATION_DAYS,
+          targetDays: EGG_INCUBATION_DAYS,
+          lastOnTimeDate: null,
+        },
   };
 }
 
@@ -255,8 +272,20 @@ export function loadMascotState(userKey: string, staffName?: string): MascotStat
     const merged: MascotState = {
       ...createDefaultMascotState(staffName, userKey),
       ...parsed,
-      eggIncubation: legacyEgg,
+      eggIncubation: ENABLE_EGG_INCUBATION
+        ? legacyEgg
+        : {
+            hatched: true,
+            streakDays: EGG_INCUBATION_DAYS,
+            targetDays: EGG_INCUBATION_DAYS,
+            lastOnTimeDate: parsed.lastCheckInDate || null,
+          },
     };
+    if (!ENABLE_EGG_INCUBATION && merged.petName.includes('Trứng bí ẩn')) {
+      const species = MASCOT_SPECIES.find((s) => s.id === merged.mascotType) || MASCOT_SPECIES[0];
+      const shortName = staffName?.trim().split(/\s+/).slice(-1)[0];
+      merged.petName = shortName ? `${species.defaultPetName} (${shortName})` : species.defaultPetName;
+    }
     return normalizeStateForToday(merged);
   } catch {
     return createDefaultMascotState(staffName, userKey);
@@ -512,7 +541,7 @@ export function getMascotSpeech(
   const shortName = staffName?.trim().split(/\s+/).slice(-1)[0] || 'bồ';
   const isGoat = state.mascotType === 'goat';
 
-  if (state.eggIncubation && !state.eggIncubation.hatched) {
+  if (ENABLE_EGG_INCUBATION && state.eggIncubation && !state.eggIncubation.hatched) {
     const { streakDays, targetDays } = state.eggIncubation;
     if (!state.todayRecord) {
       return `🥚 Trứng linh vật đang chờ ấp nè ${shortName}! Điểm danh đúng/sớm giờ (≤ ${ON_TIME_CHECKIN_CUTOFF}) để ấp ngày ${Math.min(streakDays + 1, targetDays)}/${targetDays} nha ✨`;
