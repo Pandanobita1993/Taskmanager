@@ -53,7 +53,7 @@ export const MASCOT_SPECIES: MascotSpeciesOption[] = [
 
 export type MascotMood = 'fire' | 'coffee' | 'zen' | 'sleepy';
 
-export type MascotVariant = 'default' | 'feminine';
+export type MascotVariant = 'default' | 'feminine' | 'office_chic';
 
 export type MascotAccessoryId =
   | 'none'

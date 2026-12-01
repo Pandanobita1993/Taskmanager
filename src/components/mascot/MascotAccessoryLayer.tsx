@@ -54,6 +54,11 @@ const MASCOT_ANCHORS: Record<string, MascotAnchors> = {
     eyes: { x: 42.6, y: 34.2, w: 52 },
     side: { x: 85, y: 73, w: 30 },
   },
+  tiger_office_chic: {
+    headTop: { x: 43.0, y: 9.9, w: 46 },
+    eyes: { x: 43.0, y: 33.9, w: 54 },
+    side: { x: 85, y: 73, w: 30 },
+  },
   cat: {
     headTop: { x: 47.4, y: 10.5, w: 44 },
     eyes: { x: 47.4, y: 35.6, w: 59 },
@@ -390,7 +395,8 @@ export const MascotAccessoryLayer: React.FC<MascotAccessoryLayerProps> = ({
   variant = 'default',
   hasDedicatedVariantSprite = false,
 }) => {
-  const showGenericFeminineOverlay = variant === 'feminine' && !hasDedicatedVariantSprite;
+  const showGenericFeminineOverlay =
+    (variant === 'feminine' || variant === 'office_chic') && !hasDedicatedVariantSprite;
   const hasAccessory = Boolean(accessory && accessory !== 'none');
   if (!showGenericFeminineOverlay && !hasAccessory) return null;
 

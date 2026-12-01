@@ -25,13 +25,18 @@ export const SPRITE_MASCOTS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Linh vật đã có bộ sprite trang phục riêng cho bản Nữ
- * (public/mascot/<id>_feminine_open.webp + <id>_feminine_closed.webp).
+ * Bảng khai báo các phiên bản trang phục có sprite riêng theo từng loài
+ * (public/mascot/<id>_<variant>_open.webp + <id>_<variant>_closed.webp).
  * Khi đổi giới tính/trang phục sẽ đổi thẳng sprite thay vì chỉ dán nơ/lông mi SVG.
  */
-export const VARIANT_SPRITE_MASCOTS: ReadonlySet<string> = new Set([
-  'tiger',
-]);
+export const VARIANT_SPRITE_MAP: Readonly<Record<string, ReadonlyArray<MascotVariant>>> = {
+  tiger: ['feminine', 'office_chic'],
+};
+
+export function hasDedicatedVariantSprite(mascotType: string, variant?: MascotVariant): boolean {
+  if (!variant || variant === 'default') return false;
+  return Boolean(VARIANT_SPRITE_MAP[mascotType]?.includes(variant));
+}
 
 interface SpriteAvatarProps {
   mascotType: string;
@@ -112,8 +117,8 @@ export const SpriteAvatar: React.FC<SpriteAvatarProps> = ({
 
   const eyesClosed = !hasEyeAccessory && (isSleeping || isCelebrating || isChill || blink);
   const base = import.meta.env.BASE_URL || '/';
-  const hasDedicatedFeminineSprite = variant === 'feminine' && VARIANT_SPRITE_MASCOTS.has(mascotType);
-  const spriteKey = hasDedicatedFeminineSprite ? `${mascotType}_feminine` : mascotType;
+  const hasDedicatedSprite = hasDedicatedVariantSprite(mascotType, variant);
+  const spriteKey = hasDedicatedSprite ? `${mascotType}_${variant}` : mascotType;
 
   const animClass = isCelebrating
     ? 'animate-capy-celebrate'
@@ -178,7 +183,7 @@ export const SpriteAvatar: React.FC<SpriteAvatarProps> = ({
         mascotType={mascotType}
         accessory={accessory}
         variant={variant}
-        hasDedicatedVariantSprite={hasDedicatedFeminineSprite}
+        hasDedicatedVariantSprite={hasDedicatedSprite}
       />
 
       {isSleeping && (

@@ -31,6 +31,7 @@ import {
   type MascotVariant,
 } from '../../lib/mascot';
 import { MascotAvatar } from './MascotAvatar';
+import { hasDedicatedVariantSprite } from './SpriteAvatar';
 
 interface MascotCompanionProps {
   profile: UserProfile;
@@ -468,8 +469,21 @@ const MascotCompanionInner: React.FC<{ profile: UserProfile; userKey: string }> 
                                 : 'text-gray-500 hover:text-pink-600'
                             }`}
                           >
-                            🌸 Nữ
+                            🎀 Nữ
                           </button>
+                          {hasDedicatedVariantSprite(state.mascotType, 'office_chic') && (
+                            <button
+                              type="button"
+                              onClick={() => handleSelectVariant('office_chic')}
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition ${
+                                state.mascotVariant === 'office_chic'
+                                  ? 'bg-rose-700 text-white shadow-sm'
+                                  : 'text-gray-500 hover:text-rose-700'
+                              }`}
+                            >
+                              👠 Công sở
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
