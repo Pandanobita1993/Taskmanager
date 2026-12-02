@@ -32,6 +32,7 @@ export const SPRITE_MASCOTS: ReadonlySet<string> = new Set([
 export const VARIANT_SPRITE_MAP: Readonly<Record<string, ReadonlyArray<MascotVariant>>> = {
   tiger: ['feminine'],
   capybara: ['feminine'],
+  buffalo: ['feminine'],
 };
 
 export function hasDedicatedVariantSprite(mascotType: string, variant?: MascotVariant): boolean {

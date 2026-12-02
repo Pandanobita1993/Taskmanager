@@ -45,9 +45,14 @@ const MASCOT_ANCHORS: Record<string, MascotAnchors> = {
     side: { x: 83, y: 74, w: 30 },
   },
   buffalo: {
-    headTop: { x: 47.5, y: 11.5, w: 42 },
-    eyes: { x: 47.5, y: 35.7, w: 53 },
-    side: { x: 84, y: 74, w: 30 },
+    headTop: { x: 47.5, y: 10.3, w: 46 },
+    eyes: { x: 47.5, y: 33.1, w: 50 },
+    side: { x: 85, y: 73, w: 30 },
+  },
+  buffalo_feminine: {
+    headTop: { x: 47.5, y: 10.3, w: 46 },
+    eyes: { x: 47.5, y: 33.2, w: 54 },
+    side: { x: 85, y: 73, w: 30 },
   },
   tiger: {
     headTop: { x: 42.4, y: 9.9, w: 46 },
