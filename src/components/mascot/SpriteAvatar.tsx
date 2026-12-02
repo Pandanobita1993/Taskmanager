@@ -173,17 +173,13 @@ export const SpriteAvatar: React.FC<SpriteAvatarProps> = ({
 
   useEffect(() => {
     if (!activeSheet || activeSheet.frames <= 1) return undefined;
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) return undefined;
-
-    const intervalMs = Math.max(80, Math.round(1000 / Math.max(1, activeSheet.fps)));
+    const effectiveFps = isCelebrating ? activeSheet.fps * 1.6 : activeSheet.fps;
+    const intervalMs = Math.max(80, Math.round(1000 / Math.max(1, effectiveFps)));
     const id = window.setInterval(() => {
       setSheetFrame((prev) => (prev + 1) % activeSheet.frames);
     }, intervalMs);
     return () => window.clearInterval(id);
-  }, [activeSheet]);
+  }, [activeSheet, isCelebrating]);
 
   const frameOffsetY = activeSheet?.frameDy?.[sheetFrame] ?? 0;
 
@@ -223,7 +219,7 @@ export const SpriteAvatar: React.FC<SpriteAvatarProps> = ({
       {activeSheet && activeSheetAnim ? (
         <div
           className="absolute inset-0 overflow-hidden pointer-events-none"
-          style={imgStyle}
+          style={{ ...imgStyle, width: `${size}px`, height: `${size}px` }}
           data-darkreader-ignore=""
         >
           <img
@@ -235,11 +231,14 @@ export const SpriteAvatar: React.FC<SpriteAvatarProps> = ({
             draggable={false}
             data-darkreader-ignore=""
             onError={() => setSheetFailed(true)}
-            className="h-full max-w-none block pointer-events-none"
+            className="block pointer-events-none"
             style={{
               ...imgStyle,
-              width: `${activeSheet.frames * 100}%`,
-              transform: `translate3d(-${(sheetFrame / activeSheet.frames) * 100}%, 0, 0)`,
+              width: `${size * activeSheet.frames}px`,
+              height: `${size}px`,
+              maxWidth: 'none',
+              maxHeight: 'none',
+              transform: `translate3d(-${sheetFrame * size}px, 0, 0)`,
               willChange: 'transform',
             }}
           />
