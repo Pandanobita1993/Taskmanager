@@ -12,7 +12,7 @@
 
 | # | Loài (`id`) | 👔 Phiên bản Nam (`default`) | 🌸 Phiên bản Nữ (`feminine`) | Trạng thái |
 | :-: | :--- | :--- | :--- | :---: |
-| 1 | **🐯 Dần · Hổ** (`tiger`) | Sơ mi trắng, cà vạt sọc navy, gile xám-navy, quần âu & giày tây đen | Đầm công sở đỏ rượu vang cổ V tay lỡ, đai eo khóa vàng, khuyên & dây chuyền ngọc trai, giày cao gót đỏ đen | ✅ **Hoàn thành** |
+| 1 | **🐯 Dần · Hổ** (`tiger`) | Sơ mi trắng, cà vạt sọc navy, gile xám-navy, quần âu & giày tây đen | Dáng chibi thon gọn trẻ trung: sơ mi lụa trắng cổ V + blazer croptop be sáng xắn tay + chân váy ngắn xanh pastel khói đai khóa vàng + giày cao gót màu kem nude + khuyên ngọc trai | ✅ **Hoàn thành** |
 | 2 | **🍊 Capybara** (`capybara`) | Sơ mi trắng + gile be kem, cà vạt nâu sữa, quần tây nâu & giày loafer bóng | Đầm công sở kem cổ V có đai khóa vàng, blazer lửng màu caramel khoác hờ, khuyên & dây chuyền ngọc trai, giày cao gót nude | ✅ **Hoàn thành** |
 | 3 | **🐱 Mão · Mèo** (`cat`) | Sơ mi xanh pastel + gile xám ghi 2 khuy, cà vạt navy mảnh, quần âu & giày oxford đen | Áo lụa cổ nơ rủ màu trắng ngà + dây chuyền vàng + chân váy bút chì cạp cao xanh navy đai khóa vàng, khuyên ngọc trai, giày cao gót đen mũi nhọn | ✅ **Hoàn thành** |
 | 4 | **🐶 Tuất · Chó** (`dog`) | Sơ mi trắng xắn tay + cà vạt xanh dương + quần tây kaki công sở có thắt lưng, giày tây nâu | Áo blouse trắng tay bồng nhẹ + chân váy chữ A công sở màu be/camel thắt đai vàng, giày kitten-heel màu nude | ⏳ Kế tiếp |

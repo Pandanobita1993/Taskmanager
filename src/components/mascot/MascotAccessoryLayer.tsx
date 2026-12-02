@@ -60,8 +60,8 @@ const MASCOT_ANCHORS: Record<string, MascotAnchors> = {
     side: { x: 85, y: 73, w: 30 },
   },
   tiger_feminine: {
-    headTop: { x: 42.6, y: 9.9, w: 46 },
-    eyes: { x: 42.6, y: 33.9, w: 53 },
+    headTop: { x: 42.2, y: 8.8, w: 40 },
+    eyes: { x: 42.2, y: 29.2, w: 39 },
     side: { x: 85, y: 73, w: 30 },
   },
   cat: {
