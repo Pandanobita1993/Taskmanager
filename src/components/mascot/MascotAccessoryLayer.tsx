@@ -70,8 +70,8 @@ const MASCOT_ANCHORS: Record<string, MascotAnchors> = {
     side: { x: 85, y: 73, w: 30 },
   },
   cat_feminine: {
-    headTop: { x: 44.7, y: 12.7, w: 46 },
-    eyes: { x: 44.7, y: 30.1, w: 46 },
+    headTop: { x: 43.4, y: 14.6, w: 46 },
+    eyes: { x: 43.4, y: 33.2, w: 46 },
     side: { x: 85, y: 73, w: 30 },
   },
   dragon: {

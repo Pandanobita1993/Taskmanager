@@ -59,7 +59,15 @@ export interface MascotSheetConfig {
  */
 export const SPRITE_SHEET_MAP: Readonly<
   Record<string, Partial<Record<MascotSheetAnim, MascotSheetConfig>>>
-> = {};
+> = {
+  cat_feminine: {
+    idle: {
+      frames: 4,
+      fps: 3,
+      frameDy: [0, 0, -2.3, -1.9],
+    },
+  },
+};
 
 interface SpriteAvatarProps {
   mascotType: string;
