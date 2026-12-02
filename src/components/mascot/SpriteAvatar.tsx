@@ -41,6 +41,26 @@ export function hasDedicatedVariantSprite(mascotType: string, variant?: MascotVa
   return Boolean(VARIANT_SPRITE_MAP[mascotType]?.includes(variant));
 }
 
+export type MascotSheetAnim = 'idle' | 'working' | 'celebrating';
+
+export interface MascotSheetConfig {
+  /** Số frame trên dải ngang (mặc định 4 frame từ lưới 2x2). */
+  frames: number;
+  /** Tốc độ phát khung hình/giây (mặc định 4–6 FPS cho hoạt ảnh chibi mượt mà). */
+  fps: number;
+  /** Độ dịch chuyển dọc của đỉnh đầu theo từng frame (% chiều cao) để phụ kiện nhún đồng bộ. */
+  frameDy?: readonly number[];
+}
+
+/**
+ * Bảng đăng ký các bộ Sprite Sheet hoạt ảnh nhiều frame
+ * (public/mascot/<spriteKey>_sheet_<anim>.webp, kích thước 1024x256 cho 4 frame).
+ * Loài nào chưa có sheet sẽ tự động dùng cặp open/closed chớp mắt như cũ.
+ */
+export const SPRITE_SHEET_MAP: Readonly<
+  Record<string, Partial<Record<MascotSheetAnim, MascotSheetConfig>>>
+> = {};
+
 interface SpriteAvatarProps {
   mascotType: string;
   expression?: MascotExpression;
@@ -123,6 +143,42 @@ export const SpriteAvatar: React.FC<SpriteAvatarProps> = ({
   const hasDedicatedSprite = hasDedicatedVariantSprite(mascotType, variant);
   const spriteKey = hasDedicatedSprite ? `${mascotType}_${variant}` : mascotType;
 
+  // Chọn Sprite Sheet hoạt ảnh (nếu loài hiện tại đã được đăng ký trong SPRITE_SHEET_MAP)
+  const [sheetFailed, setSheetFailed] = useState(false);
+  const [sheetFrame, setSheetFrame] = useState(0);
+  const sheetRegistry = SPRITE_SHEET_MAP[spriteKey];
+  const activeSheetAnim: MascotSheetAnim | null = !sheetRegistry || sheetFailed || isSleeping
+    ? null
+    : isCelebrating && sheetRegistry.celebrating
+    ? 'celebrating'
+    : isWorking && sheetRegistry.working
+    ? 'working'
+    : sheetRegistry.idle
+    ? 'idle'
+    : null;
+  const activeSheet = activeSheetAnim ? sheetRegistry?.[activeSheetAnim] ?? null : null;
+
+  useEffect(() => {
+    setSheetFailed(false);
+    setSheetFrame(0);
+  }, [spriteKey, activeSheetAnim]);
+
+  useEffect(() => {
+    if (!activeSheet || activeSheet.frames <= 1) return undefined;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return undefined;
+
+    const intervalMs = Math.max(80, Math.round(1000 / Math.max(1, activeSheet.fps)));
+    const id = window.setInterval(() => {
+      setSheetFrame((prev) => (prev + 1) % activeSheet.frames);
+    }, intervalMs);
+    return () => window.clearInterval(id);
+  }, [activeSheet]);
+
+  const frameOffsetY = activeSheet?.frameDy?.[sheetFrame] ?? 0;
+
   const animClass = isCelebrating
     ? 'animate-capy-celebrate'
     : idleHop
@@ -156,37 +212,66 @@ export const SpriteAvatar: React.FC<SpriteAvatarProps> = ({
           : null),
       }}
     >
-      <img
-        src={`${base}mascot/${spriteKey}_open.webp`}
-        alt={`Linh vật ${mascotType}`}
-        width={size}
-        height={size}
-        decoding="async"
-        draggable={false}
-        data-darkreader-ignore=""
-        onError={onError}
-        className="absolute inset-0 w-full h-full object-contain block pointer-events-none"
-        style={{ ...imgStyle, opacity: eyesClosed ? 0 : 1 }}
-      />
-      <img
-        src={`${base}mascot/${spriteKey}_closed.webp`}
-        alt=""
-        aria-hidden="true"
-        width={size}
-        height={size}
-        decoding="async"
-        draggable={false}
-        data-darkreader-ignore=""
-        onError={onError}
-        className="absolute inset-0 w-full h-full object-contain block pointer-events-none"
-        style={{ ...imgStyle, opacity: eyesClosed ? 1 : 0 }}
-      />
+      {activeSheet && activeSheetAnim ? (
+        <div
+          className="absolute inset-0 overflow-hidden pointer-events-none"
+          style={imgStyle}
+          data-darkreader-ignore=""
+        >
+          <img
+            src={`${base}mascot/${spriteKey}_sheet_${activeSheetAnim}.webp`}
+            alt={`Linh vật ${mascotType}`}
+            width={size * activeSheet.frames}
+            height={size}
+            decoding="async"
+            draggable={false}
+            data-darkreader-ignore=""
+            onError={() => setSheetFailed(true)}
+            className="h-full max-w-none block pointer-events-none"
+            style={{
+              ...imgStyle,
+              width: `${activeSheet.frames * 100}%`,
+              transform: `translate3d(-${(sheetFrame / activeSheet.frames) * 100}%, 0, 0)`,
+              willChange: 'transform',
+            }}
+          />
+        </div>
+      ) : (
+        <>
+          <img
+            src={`${base}mascot/${spriteKey}_open.webp`}
+            alt={`Linh vật ${mascotType}`}
+            width={size}
+            height={size}
+            decoding="async"
+            draggable={false}
+            data-darkreader-ignore=""
+            onError={onError}
+            className="absolute inset-0 w-full h-full object-contain block pointer-events-none"
+            style={{ ...imgStyle, opacity: eyesClosed ? 0 : 1 }}
+          />
+          <img
+            src={`${base}mascot/${spriteKey}_closed.webp`}
+            alt=""
+            aria-hidden="true"
+            width={size}
+            height={size}
+            decoding="async"
+            draggable={false}
+            data-darkreader-ignore=""
+            onError={onError}
+            className="absolute inset-0 w-full h-full object-contain block pointer-events-none"
+            style={{ ...imgStyle, opacity: eyesClosed ? 1 : 0 }}
+          />
+        </>
+      )}
 
       <MascotAccessoryLayer
         mascotType={mascotType}
         accessory={accessory}
         variant={variant}
         hasDedicatedVariantSprite={hasDedicatedSprite}
+        frameOffsetY={frameOffsetY}
       />
 
       {isSleeping && (

@@ -397,6 +397,8 @@ interface MascotAccessoryLayerProps {
   variant?: MascotVariant;
   /** True when the active variant already swaps to a dedicated sprite (skip generic SVG bow/lashes). */
   hasDedicatedVariantSprite?: boolean;
+  /** Optional per-frame vertical head offset (%) synced with sprite-sheet animations. */
+  frameOffsetY?: number;
 }
 
 export const MascotAccessoryLayer: React.FC<MascotAccessoryLayerProps> = ({
@@ -404,6 +406,7 @@ export const MascotAccessoryLayer: React.FC<MascotAccessoryLayerProps> = ({
   accessory = 'none',
   variant = 'default',
   hasDedicatedVariantSprite = false,
+  frameOffsetY = 0,
 }) => {
   const showGenericFeminineOverlay = variant === 'feminine' && !hasDedicatedVariantSprite;
   const hasAccessory = Boolean(accessory && accessory !== 'none');
@@ -522,7 +525,7 @@ export const MascotAccessoryLayer: React.FC<MascotAccessoryLayerProps> = ({
           aria-hidden="true"
           style={{
             left: `${slot.x}%`,
-            top: `${slot.y}%`,
+            top: `${slot.y + frameOffsetY}%`,
             width: `${slot.w}%`,
             transform: `translate(-50%, -50%)${slot.rotate ? ` rotate(${slot.rotate}deg)` : ''}`,
             zIndex: 10,
