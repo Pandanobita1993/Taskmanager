@@ -37,7 +37,7 @@ export default function Coordination() {
     } catch (cause: any) { setError(cause.code === 'PGRST202' ? 'Phần điều hành chưa được thiết lập trong cơ sở dữ liệu. Vui lòng báo quản trị.' : cause.message || 'Không thể tải dữ liệu.'); }
     finally { setLoading(false); }
   }, [profile.id]);
-  useEffect(() => { void load(); const timer = window.setInterval(() => { if (!document.hidden) void load(); }, 60000); return () => window.clearInterval(timer); }, [load]);
+  useEffect(() => { void load(); const timer = window.setInterval(() => { if (!document.hidden) void load(); }, 300000); return () => window.clearInterval(timer); }, [load]);
   const submit = async (event: FormEvent) => {
     event.preventDefault(); if (!form || saving) return;
     setSaving(true); setError('');

@@ -12,9 +12,11 @@ export function PaymentFollowupReminder() {
   useEffect(() => {
     let active = true;
     let fetching = false;
-    const load = async () => {
+    let lastLoadedAt = 0;
+    const load = async (force = false) => {
       const profile = readCachedProfile();
       if (!profile.id || fetching || document.hidden) return;
+      if (!force && Date.now() - lastLoadedAt < 180000) return;
       fetching = true;
       try {
         const results = await Promise.allSettled([
@@ -27,17 +29,20 @@ export function PaymentFollowupReminder() {
         else {
           setPortal({ ...tax.data, records: [...tax.data.records.filter((row: { kind: string }) => row.kind !== 'bhxh'), ...bhxh.data.records] });
           setFailed(false);
+          lastLoadedAt = Date.now();
         }
       } catch { if (active) { setPortal(null); setFailed(true); } }
       finally { fetching = false; }
     };
-    void load();
-    const timer = window.setInterval(() => void load(), 60000);
-    window.addEventListener('focus', load);
-    document.addEventListener('visibilitychange', load);
-    window.addEventListener('taskflow-payment-followups-changed', load);
-    window.addEventListener('taskflow-profile-changed', load);
-    return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', load); document.removeEventListener('visibilitychange', load); window.removeEventListener('taskflow-payment-followups-changed', load); window.removeEventListener('taskflow-profile-changed', load); };
+    void load(true);
+    const onRefresh = () => void load(false);
+    const onForced = () => void load(true);
+    const timer = window.setInterval(onRefresh, 300000);
+    window.addEventListener('focus', onRefresh);
+    document.addEventListener('visibilitychange', onRefresh);
+    window.addEventListener('taskflow-payment-followups-changed', onForced);
+    window.addEventListener('taskflow-profile-changed', onForced);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', onRefresh); document.removeEventListener('visibilitychange', onRefresh); window.removeEventListener('taskflow-payment-followups-changed', onForced); window.removeEventListener('taskflow-profile-changed', onForced); };
   }, []);
   if (!failed && !portal) return null;
   return <div className="grid sm:grid-cols-2 gap-3">{(['bhxh', 'tax'] as const).map(scope => {

@@ -97,13 +97,15 @@ export default function InsuranceLedger() {
     finally { fetching.current = false; setLoading(false); }
   }, [profile.id]);
   useEffect(() => {
+    let lastRefresh = Date.now();
     const initial = window.setTimeout(() => void load(), 0);
-    const refresh = () => { if (!document.hidden) void load(true); };
-    const timer = window.setInterval(refresh, 60000);
+    const refresh = () => { if (document.hidden || Date.now() - lastRefresh < 180000) return; lastRefresh = Date.now(); void load(true); };
+    const forced = () => { lastRefresh = Date.now(); void load(true); };
+    const timer = window.setInterval(refresh, 300000);
     window.addEventListener('focus', refresh); document.addEventListener('visibilitychange', refresh);
-    window.addEventListener('taskflow-bhxh-ledger-changed', refresh);
-    window.addEventListener('taskflow-payment-followups-changed', refresh);
-    return () => { window.clearTimeout(initial); window.clearInterval(timer); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); window.removeEventListener('taskflow-bhxh-ledger-changed', refresh); window.removeEventListener('taskflow-payment-followups-changed', refresh); };
+    window.addEventListener('taskflow-bhxh-ledger-changed', forced);
+    window.addEventListener('taskflow-payment-followups-changed', forced);
+    return () => { window.clearTimeout(initial); window.clearInterval(timer); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); window.removeEventListener('taskflow-bhxh-ledger-changed', forced); window.removeEventListener('taskflow-payment-followups-changed', forced); };
   }, [load]);
   useEffect(() => {
     if (!form && !history) return;

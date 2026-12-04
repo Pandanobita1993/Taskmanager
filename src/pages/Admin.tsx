@@ -75,7 +75,10 @@ export default function AdminPage() {
         supabase.from('app_users').select('*').eq('is_active', true).order('name'),
         supabase.from('clients').select('*').is('archived_at', null).order('created_at', { ascending: false }),
         supabase.from('report_settings').select('*').limit(1),
-        supabase.from('tasks').select(`*, clients(name, contact_name, contact_phone)`).order('created_at', { ascending: false })
+        supabase.from('tasks')
+          .select('id,type,client_id,user_id,content,status,is_urgent,task_category,action_type,dossier_code,created_at,completed_at,clients(name,contact_name,contact_phone)')
+          .order('created_at', { ascending: false })
+          .limit(500)
       ]);
       
       if (usersRes.data) setUsers(usersRes.data);
