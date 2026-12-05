@@ -31,6 +31,8 @@ const InsuranceLedger = lazy(() => import('./pages/InsuranceLedger'));
 const SettingsPage = lazy(() => import('./pages/Settings'));
 const AdminPage = lazy(() => import('./pages/Admin'));
 
+const TASK_LIST_COLUMNS = 'id,type,client_id,user_id,content,notes,contact_person,status,is_urgent,task_category,action_type,dossier_code,dossier_progress,info_pending,info_provided,supported_user_name,resolution_note,proof_file,paid_months,recurring_template_id,recurring_for,created_at,completed_at';
+
 function Dashboard() {
   const navigate = useNavigate();
   const [tasks, setTasks] = useState<any[]>([]);
@@ -38,6 +40,7 @@ function Dashboard() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [recurringError, setRecurringError] = useState('');
   const fetchingTasks = useRef(false);
+  const lastFetchedAt = useRef(0);
 
   // Modal xử lý công việc (Hoàn thành / Thất bại)
   const [activeTask, setActiveTask] = useState<any | null>(null);
@@ -68,30 +71,44 @@ function Dashboard() {
   useEffect(() => {
     const current = readCachedProfile();
     setProfile(current.fullName ? current : null);
-    fetchTasks();
-    const refresh = () => { if (document.visibilityState === 'visible') void fetchTasks(); };
-    const timer = window.setInterval(refresh, 60000);
+    void fetchTasks(true);
+    const refresh = () => { if (document.visibilityState === 'visible') void fetchTasks(false); };
+    const timer = window.setInterval(refresh, 300000);
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
   }, []);
 
-  const fetchTasks = async () => {
+  const fetchTasks = async (force = true) => {
     if (fetchingTasks.current) return;
+    if (!force && Date.now() - lastFetchedAt.current < 180000) return;
     fetchingTasks.current = true;
     try {
       const current = readCachedProfile();
+      const identities = [current.id, current.fullName].filter((v): v is string => Boolean(v && v.trim()));
       if (current.id) {
-        const synced = await supabase.rpc('sync_my_recurring_tasks', { p_staff_id: current.id });
-        setRecurringError(synced.data?.failed_count || (synced.error && synced.error.code !== 'PGRST202')
-          ? 'Có lịch định kỳ chưa tạo được việc. Mở mục Công việc định kỳ để kiểm tra.' : '');
+        const syncKey = `taskflow_recurring_sync_${current.id}_${localDateKey()}`;
+        if (!sessionStorage.getItem(syncKey)) {
+          const synced = await supabase.rpc('sync_my_recurring_tasks', { p_staff_id: current.id });
+          if (!synced.error || synced.error.code === 'PGRST202') {
+            sessionStorage.setItem(syncKey, '1');
+          }
+          setRecurringError(synced.data?.failed_count || (synced.error && synced.error.code !== 'PGRST202')
+            ? 'Có lịch định kỳ chưa tạo được việc. Mở mục Công việc định kỳ để kiểm tra.' : '');
+        }
       }
-      const { data, error } = await supabase
+      let query = supabase
         .from('tasks')
-        .select(`*, clients(*)`)
-        .order('created_at', { ascending: false });
+        .select(`${TASK_LIST_COLUMNS}, clients(*)`)
+        .order('created_at', { ascending: false })
+        .limit(150);
+      if (identities.length > 0) {
+        query = query.in('user_id', identities);
+      }
+      const { data, error } = await query;
       if (error) throw error;
       setTasks(data || []);
+      lastFetchedAt.current = Date.now();
     } catch(err) {
       console.error(err);
     } finally {

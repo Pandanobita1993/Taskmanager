@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { createProofUrl } from '../../lib/proofStorage';
+import { supabase } from '../../lib/supabase';
 
 interface TaskProofViewerProps {
-  task: { proof_image?: string; proof_file?: string };
+  task: { id?: string; proof_image?: string; proof_file?: string };
   onClose: () => void;
   title?: string;
   imageAlt?: string;
@@ -29,7 +30,16 @@ export function TaskProofViewer({ task, onClose, title = 'Ảnh chứng minh cô
     setSource('');
     const load = async () => {
       try {
-        const url = task.proof_image || (task.proof_file ? await createProofUrl(task.proof_file) : '');
+        let url = task.proof_image || (task.proof_file ? await createProofUrl(task.proof_file) : '');
+        if (!url && task.id) {
+          const { data, error: fetchError } = await supabase
+            .from('tasks')
+            .select('proof_image')
+            .eq('id', task.id)
+            .single();
+          if (fetchError) throw fetchError;
+          url = data?.proof_image || '';
+        }
         if (cancelled) return;
         if (!url) throw new Error('Không tìm thấy ảnh bằng chứng hoặc không thể tải ảnh.');
         setSource(url);
