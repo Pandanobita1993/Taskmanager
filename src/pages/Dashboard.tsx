@@ -121,11 +121,13 @@ export default function Dashboard() {
     const current = readCachedProfile();
     setProfile(current.fullName ? current : null);
     void fetchTasks(true);
-    const refresh = () => { if (document.visibilityState === 'visible') void fetchTasks(false); };
-    const timer = window.setInterval(refresh, 300000);
-    window.addEventListener('focus', refresh);
-    document.addEventListener('visibilitychange', refresh);
-    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
+    const refreshIfStale = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastFetchedAt.current >= 900000) {
+        void fetchTasks(false);
+      }
+    };
+    document.addEventListener('visibilitychange', refreshIfStale);
+    return () => document.removeEventListener('visibilitychange', refreshIfStale);
   }, [fetchTasks]);
 
   const loadMoreHistory = () => {

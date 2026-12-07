@@ -33,7 +33,7 @@ export function PaymentFollowupReminder() {
     const load = async (force = false) => {
       const profile = readCachedProfile();
       if (!profile.id || fetching || document.hidden) return;
-      if (!force && Date.now() - lastLoadedAt < 180000) return;
+      if (!force && Date.now() - lastLoadedAt < 900000) return;
       fetching = true;
       try {
         const [taxRes, bhxhSummaryRes] = await Promise.all([
@@ -78,15 +78,11 @@ export function PaymentFollowupReminder() {
     void load(true);
     const onRefresh = () => void load(false);
     const onForced = () => void load(true);
-    const timer = window.setInterval(onRefresh, 300000);
-    window.addEventListener('focus', onRefresh);
     document.addEventListener('visibilitychange', onRefresh);
     window.addEventListener('taskflow-payment-followups-changed', onForced);
     window.addEventListener('taskflow-profile-changed', onForced);
     return () => {
       active = false;
-      window.clearInterval(timer);
-      window.removeEventListener('focus', onRefresh);
       document.removeEventListener('visibilitychange', onRefresh);
       window.removeEventListener('taskflow-payment-followups-changed', onForced);
       window.removeEventListener('taskflow-profile-changed', onForced);
