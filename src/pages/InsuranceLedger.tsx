@@ -1,20 +1,24 @@
 import ClientSelect from '../components/ClientSelect';
 import { bhxhUnitLabel, bhxhUnitKindLabel, soleBhxhUnit, matchBhxhImport } from '../lib/bhxhUnits';
-import BhxhUnits from './BhxhUnits';
-import BhxhTools from './BhxhTools';
-import { useCallback, useEffect, useRef, useState } from 'react';
+
+
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+const BhxhUnits = lazy(() => import('./BhxhUnits'));
+const BhxhTools = lazy(() => import('./BhxhTools'));
+const PaymentFollowups = lazy(() => import('./PaymentFollowups'));
+const BhxhAgencies = lazy(() => import('./BhxhAgencies'));
 import type { FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { FileSpreadsheet, FileUp, History, Pencil, Plus, RefreshCw, ShieldCheck, X } from 'lucide-react';
-import { exportBhxhPaymentsExcel } from '../lib/bhxhLedgerExcel';
+
 import { supabase } from '../lib/supabase';
 import { readCachedProfile } from '../lib/profile';
 import { recurringDateLabel, vietnamToday } from '../lib/recurringTasks';
 import { bhxhMoney, bhxhMonthLabel, previewBhxhPeriod, withCurrentBhxhDrafts, bhxhSuggestedAmount, missingCurrentBhxhC12 } from '../lib/bhxhLedger';
 import type { BhxhEvent, BhxhPayment, BhxhPeriod, BhxhPortal } from '../lib/bhxhLedger';
 import type { C12Draft } from '../lib/c12Parser';
-import PaymentFollowups from './PaymentFollowups';
-import BhxhAgencies from './BhxhAgencies';
+
+
 import BhxhProofInput from '../components/BhxhProofInput';
 import { TaskProofViewer } from '../components/tasks/TaskProofViewer';
 
@@ -48,6 +52,7 @@ export default function InsuranceLedger() {
     const filteredClient = data?.clients.find(c => c.id === clientId);
     const filteredUnit = filteredClient?.units?.find(u => u.id === unitId);
     try {
+      const { exportBhxhPaymentsExcel } = await import('../lib/bhxhLedgerExcel');
       const { fileName, savedToFolder, savedPath } = await exportBhxhPaymentsExcel(
         payments,
         filteredClient?.name,
@@ -97,13 +102,15 @@ export default function InsuranceLedger() {
     finally { fetching.current = false; setLoading(false); }
   }, [profile.id]);
   useEffect(() => {
+    let lastRefresh = Date.now();
     const initial = window.setTimeout(() => void load(), 0);
-    const refresh = () => { if (!document.hidden) void load(true); };
-    const timer = window.setInterval(refresh, 60000);
+    const refresh = () => { if (document.hidden || Date.now() - lastRefresh < 180000) return; lastRefresh = Date.now(); void load(true); };
+    const forced = () => { lastRefresh = Date.now(); void load(true); };
+    const timer = window.setInterval(refresh, 300000);
     window.addEventListener('focus', refresh); document.addEventListener('visibilitychange', refresh);
-    window.addEventListener('taskflow-bhxh-ledger-changed', refresh);
-    window.addEventListener('taskflow-payment-followups-changed', refresh);
-    return () => { window.clearTimeout(initial); window.clearInterval(timer); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); window.removeEventListener('taskflow-bhxh-ledger-changed', refresh); window.removeEventListener('taskflow-payment-followups-changed', refresh); };
+    window.addEventListener('taskflow-bhxh-ledger-changed', forced);
+    window.addEventListener('taskflow-payment-followups-changed', forced);
+    return () => { window.clearTimeout(initial); window.clearInterval(timer); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); window.removeEventListener('taskflow-bhxh-ledger-changed', forced); window.removeEventListener('taskflow-payment-followups-changed', forced); };
   }, [load]);
   useEffect(() => {
     if (!form && !history) return;
@@ -211,7 +218,7 @@ export default function InsuranceLedger() {
   return <div className="p-3 sm:p-6 max-w-6xl mx-auto space-y-5">
     <header className="flex flex-wrap justify-between gap-3 items-start"><div><h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2"><ShieldCheck className="text-emerald-600" /> Theo dõi BHXH</h1><p className="mt-1 text-sm text-gray-500">Sổ C12 và quá trình nộp tiền theo từng mã đơn vị của khách hàng.</p></div>{!['reminders', 'agencies', 'units', 'tools'].includes(tab) && <button disabled={loading} className={button} onClick={() => void load()}><RefreshCw size={16} /> Làm mới</button>}</header>
     <nav aria-label="Phân hệ BHXH" className="flex flex-wrap gap-2">{[['c12', 'Công nợ C12'], ['payments', 'Quá trình đóng'], ['reminders', 'Nhắc khách'], ['agencies', 'Cơ sở BHXH'], ['units', 'Mã đơn vị'], ['tools', 'Công cụ']].map(([key, label]) => <button key={key} onClick={() => query('tab', key)} aria-pressed={tab === key} className={`px-4 py-2 rounded-lg text-sm font-semibold ${tab === key ? 'bg-emerald-600 text-white' : 'border bg-white text-gray-600'}`}>{label}</button>)}</nav>
-    {tab === 'tools' ? <BhxhTools clients={data?.clients || []} initialClientId={clientId} /> : tab === 'units' ? <BhxhUnits onChanged={() => void load(true)} /> : tab === 'agencies' ? <BhxhAgencies clients={data?.clients || []} /> : tab === 'reminders' ? error ? <p role="alert" className="text-sm text-red-700">{error}</p> : data ? <PaymentFollowups scope="bhxh" embedded bhxhPeriods={data.periods} /> : <p className="text-sm text-gray-500">Đang tải dữ liệu BHXH…</p> : <>
+    {tab === 'tools' ? <Suspense fallback={<p className="text-sm text-gray-500 p-4">Đang tải công cụ BHXH…</p>}><BhxhTools clients={data?.clients || []} initialClientId={clientId} /></Suspense> : tab === 'units' ? <Suspense fallback={<p className="text-sm text-gray-500 p-4">Đang tải mã đơn vị…</p>}><BhxhUnits onChanged={() => void load(true)} /></Suspense> : tab === 'agencies' ? <Suspense fallback={<p className="text-sm text-gray-500 p-4">Đang tải cơ sở BHXH…</p>}><BhxhAgencies clients={data?.clients || []} /></Suspense> : tab === 'reminders' ? error ? <p role="alert" className="text-sm text-red-700">{error}</p> : data ? <Suspense fallback={<p className="text-sm text-gray-500 p-4">Đang tải nhắc đóng BHXH…</p>}><PaymentFollowups scope="bhxh" embedded bhxhPeriods={data.periods} /></Suspense> : <p className="text-sm text-gray-500">Đang tải dữ liệu BHXH…</p> : <>
       {error && <p role="alert" className="bg-red-50 border border-red-200 text-red-700 p-3 rounded-lg text-sm">{error}</p>}
       {message && <p role="status" className="bg-green-50 border border-green-200 text-green-800 p-3 rounded-lg text-sm">{message}</p>}
       {!canManageBhxh && <p className="text-sm text-gray-600">Hồ sơ hiện tại chỉ xem sổ BHXH. Cần nghiệp vụ BHXH hoặc kiêm nhiệm BHXH để cập nhật C12 và quá trình đóng của các khách.</p>}

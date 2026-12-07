@@ -38,7 +38,7 @@ returns jsonb language plpgsql stable security definer set search_path=public as
 begin
  if not exists(select 1 from app_users where id=p_staff_id and is_active) then raise exception 'Không xác định được nhân viên đang hoạt động.'; end if;
  return jsonb_build_object('can_manage_bhxh',bhxh_staff_can_manage(p_staff_id),
-  'agencies',coalesce((select jsonb_agg(to_jsonb(a) order by a.is_active desc,a.name) from bhxh_agencies a),'[]'::jsonb),
+  'agencies',coalesce((select jsonb_agg(to_jsonb(a) order by a.is_active desc,a.agency_code,a.name) from bhxh_agencies a),'[]'::jsonb),
   'receivers',coalesce((select jsonb_agg(to_jsonb(r)) from bhxh_client_receivers r where bhxh_client_access(p_staff_id,r.client_id)),'[]'::jsonb));
 end $$;
 

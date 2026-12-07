@@ -47,6 +47,30 @@ export function renderTransferMemo(template: string, unitCode: string, agencyCod
   return { memo, missing: [...missing] };
 }
 export const asciiUpper = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'D').toUpperCase();
+
+export function compareAgencyCodes(
+  a: { agency_code: string; name?: string; is_active?: boolean },
+  b: { agency_code: string; name?: string; is_active?: boolean },
+  order: 'asc' | 'desc' = 'asc'
+): number {
+  if (a.is_active !== undefined && b.is_active !== undefined && a.is_active !== b.is_active) {
+    return a.is_active ? -1 : 1;
+  }
+  const codeA = (a.agency_code || '').trim();
+  const codeB = (b.agency_code || '').trim();
+  const numA = Number.parseInt(codeA, 10);
+  const numB = Number.parseInt(codeB, 10);
+  let cmp = 0;
+  if (!Number.isNaN(numA) && !Number.isNaN(numB) && numA !== numB) {
+    cmp = numA - numB;
+  } else {
+    cmp = codeA.localeCompare(codeB, 'vi', { numeric: true });
+  }
+  if (cmp === 0) {
+    cmp = (a.name || '').localeCompare(b.name || '', 'vi');
+  }
+  return order === 'desc' ? -cmp : cmp;
+}
 export function transferSnapshot(agency: BhxhAgency, account: AgencyAccount, memo: string, unitCode: string): TransferDetails {
   const bank = VIETNAM_BANKS.find(row => row.bin === account.bank_bin);
   return { agency_id: agency.id, agency_name: agency.name, agency_version: agency.version, agency_code: agency.agency_code, unit_code: unitCode, account_id: account.id,

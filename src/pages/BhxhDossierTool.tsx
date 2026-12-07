@@ -22,6 +22,7 @@ import { supabase } from '../lib/supabase';
 import { readCachedProfile } from '../lib/profile';
 import type { BhxhClient } from '../lib/bhxhLedger';
 import type { AgencyPortal } from '../lib/bhxhAgencies';
+import { compareAgencyCodes } from '../lib/bhxhAgencies';
 import { bhxhUnitKindLabel } from '../lib/bhxhUnits';
 import type { BhxhUnitKind } from '../lib/bhxhUnits';
 import {
@@ -143,6 +144,10 @@ export default function BhxhDossierTool({
 }) {
   const [dossiers, setDossiers] = useState<Record<string, BhxhUnitDossier>>(loadLocalDossiers);
   const [agencyPortal, setAgencyPortal] = useState<AgencyPortal | null>(null);
+  const sortedAgencies = useMemo(
+    () => (agencyPortal?.agencies.filter((a) => a.is_active) || []).sort((a, b) => compareAgencyCodes(a, b, 'asc')),
+    [agencyPortal]
+  );
   const [selectedKey, setSelectedKey] = useState('');
   const [reportMonth, setReportMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [showTk3Panel, setShowTk3Panel] = useState(true);
@@ -698,10 +703,25 @@ export default function BhxhDossierTool({
             <input
               value={currentDossier.agencyCode}
               maxLength={5}
-              onChange={(e) => updateDossier({ agencyCode: e.target.value })}
+              list="dossier-agency-codes"
+              onChange={(e) => {
+                const code = e.target.value;
+                const matched = sortedAgencies.find((a) => a.agency_code === code);
+                updateDossier({
+                  agencyCode: code,
+                  ...(matched ? { agencyName: matched.name } : {}),
+                });
+              }}
               placeholder="VD: 08008 hoặc 07918"
               className={input}
             />
+            <datalist id="dossier-agency-codes">
+              {sortedAgencies.map((a) => (
+                <option key={a.id} value={a.agency_code}>
+                  {a.agency_code} - {a.name}
+                </option>
+              ))}
+            </datalist>
           </label>
         </div>
 
@@ -861,10 +881,18 @@ export default function BhxhDossierTool({
                   [13]. Đăng ký tham gia tại cơ quan BHXH
                   <input
                     value={currentDossier.agencyName}
+                    list="dossier-agency-names"
                     onChange={(e) => updateDossier({ agencyName: e.target.value })}
                     placeholder="VD: Bảo hiểm xã hội Cơ sở Hậu Nghĩa / BHXH TP. Cần Thơ..."
                     className={input}
                   />
+                  <datalist id="dossier-agency-names">
+                    {sortedAgencies.map((a) => (
+                      <option key={a.id} value={a.name}>
+                        {a.agency_code} - {a.name}
+                      </option>
+                    ))}
+                  </datalist>
                 </label>
 
                 <label className="block text-xs font-medium sm:col-span-3">

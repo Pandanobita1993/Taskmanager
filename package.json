@@ -16,6 +16,7 @@
     "test:bhxh:shared": "node scripts/test-bhxh-shared-payments.mjs",
     "test:bhxh:agencies": "node scripts/test-bhxh-agencies.mjs",
     "test:bhxh:agencies:ui": "node scripts/test-bhxh-agencies-ui.mjs",
+    "test:bhxh:sorting": "node scripts/test-agency-sorting.mjs",
     "test:bhxh:ui": "node scripts/test-bhxh-ledger-ui.mjs",
     "preview": "vite preview",
     "test:bhxh:units": "node scripts/test-bhxh-units.mjs",

@@ -133,7 +133,7 @@ export default function MyClients() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
-      <div className="mb-6 bg-white/60 backdrop-blur-md p-4 rounded-xl border border-white/40 shadow-sm inline-block">
+      <div className="mb-6 bg-white/95 p-4 rounded-xl border border-gray-200/80 shadow-sm inline-block">
         <h1 className="text-2xl font-bold text-gray-800">Khách hàng của tôi</h1>
         <p className="text-gray-600 mt-1 text-sm font-medium">Quản lý và bổ sung thông tin (Hóa đơn, Thuế, Kế toán, BHXH) cho các khách hàng bạn phụ trách.</p>
       </div>
@@ -302,7 +302,7 @@ export default function MyClients() {
           </div>
         ) : (
           orderedClients.map((c, index) => (
-            <div key={c.id} className="bg-white/70 backdrop-blur-md p-5 rounded-xl shadow-sm border border-white/50 hover:shadow-md transition">
+            <div key={c.id} className="bg-white/95 p-5 rounded-xl shadow-sm border border-gray-200/80 hover:shadow-md transition">
               <div className="flex justify-between items-start mb-3">
                 <div className="flex-1 min-w-0 pr-2">
                   <h3 className="font-bold text-gray-800 break-words leading-snug" title={c.name}>{c.name}</h3>

@@ -5,6 +5,10 @@ import ClientSelect from '../components/ClientSelect';
 import { BHXH_LOOKUP_SOURCE, bhxhLookupRequest, isBhxhExtensionAvailable } from '../lib/bhxhLookup';
 import type { LookupQuery, LookupResponse, LookupResult } from '../lib/bhxhLookup';
 import type { BhxhClient } from '../lib/bhxhLedger';
+import { supabase } from '../lib/supabase';
+import { readCachedProfile } from '../lib/profile';
+import { compareAgencyCodes } from '../lib/bhxhAgencies';
+import type { AgencyPortal, BhxhAgency } from '../lib/bhxhAgencies';
 import BhxhBhytTool from './BhxhBhytTool';
 import BhxhDossierTool from './BhxhDossierTool';
 
@@ -24,6 +28,8 @@ export default function BhxhTools({ clients, initialClientId = '' }: { clients: 
   const [usingExtension, setUsingExtension] = useState(false);
   const [result, setResult] = useState<LookupResult | null>(null);
   const [searched, setSearched] = useState<LookupQuery | null>(null);
+  const [agencies, setAgencies] = useState<BhxhAgency[]>([]);
+  const [agencyPortal, setAgencyPortal] = useState<AgencyPortal | null>(null);
   const session = useRef('');
   const controller = useRef<AbortController | null>(null);
   const running = useRef(false);
@@ -70,6 +76,18 @@ export default function BhxhTools({ clients, initialClientId = '' }: { clients: 
     void isBhxhExtensionAvailable().then(avail => {
       if (avail) setUsingExtension(true);
     });
+    const staff = readCachedProfile();
+    if (staff.id) {
+      void supabase.rpc('bhxh_agency_portal', { p_staff_id: staff.id }).then(res => {
+        if (res.data) {
+          setAgencyPortal(res.data);
+          const sorted = ((res.data.agencies as BhxhAgency[]) || [])
+            .filter(a => a.is_active)
+            .sort((a, b) => compareAgencyCodes(a, b, 'asc'));
+          setAgencies(sorted);
+        }
+      });
+    }
     const timer = window.setTimeout(() => void perform(initialize), 0);
     return () => { window.clearTimeout(timer); controller.current?.abort(); };
   }, []);
@@ -80,7 +98,15 @@ export default function BhxhTools({ clients, initialClientId = '' }: { clients: 
   function chooseClient(value: string) {
     setClientId(value);
     const client = clients.find(item => item.id === value);
-    update({ MaSoThue: client?.tax_code || '', MaDonVi: '', TenDonVi: '' });
+    let matchedAgencyCode = '';
+    if (client && agencyPortal) {
+      const rec = agencyPortal.receivers.find(r => r.client_id === client.id);
+      if (rec?.agency_id) {
+        const ag = agencyPortal.agencies.find(a => a.id === rec.agency_id);
+        if (ag?.agency_code) matchedAgencyCode = ag.agency_code;
+      }
+    }
+    update({ MaSoThue: client?.tax_code || '', MaDonVi: '', TenDonVi: '', ...(matchedAgencyCode ? { MaBHXH: matchedAgencyCode } : {}) });
   }
   async function search(event: FormEvent) {
     event.preventDefault();
@@ -181,7 +207,7 @@ export default function BhxhTools({ clients, initialClientId = '' }: { clients: 
               </ClientSelect></label>}
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block text-sm font-medium">Mã số thuế *<input required value={query.MaSoThue} inputMode="numeric" maxLength={14} pattern="[0-9]{10}([0-9]{2,3}|-[0-9]{3})?" onChange={event => update({ MaSoThue: event.target.value })} placeholder="VD: 1801821715" className={input} /></label>
-              <label className="block text-sm font-medium">Mã cơ sở BHXH *<input required value={query.MaBHXH} inputMode="numeric" maxLength={5} minLength={5} pattern="[0-9]{5}" onChange={event => update({ MaBHXH: event.target.value })} placeholder="VD: 09200" className={input} /></label>
+              <label className="block text-sm font-medium">Mã cơ sở BHXH *<input required value={query.MaBHXH} list="lookup-agency-codes" inputMode="numeric" maxLength={5} minLength={5} pattern="[0-9]{5}" onChange={event => update({ MaBHXH: event.target.value })} placeholder="VD: 09200" className={input} /><datalist id="lookup-agency-codes">{agencies.map(a => <option key={a.id} value={a.agency_code}>{a.agency_code} - {a.name}</option>)}</datalist></label>
             </div>
             <p className="text-xs text-gray-500">Mã cơ sở gồm 5 chữ số, giữ cả số 0 ở đầu; đây là mã cơ quan quản lý, khác với mã đơn vị của doanh nghiệp.</p>
             <div className="flex flex-wrap items-end gap-3">

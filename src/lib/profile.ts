@@ -1,11 +1,16 @@
 import { DEFAULT_OFFICE } from './offices';
+import type { EmploymentStatus, SystemRole } from './staffAuth';
 
 export interface UserProfile {
   id?: string;
+  username?: string;
   fullName: string;
   department: string;
   office?: string;
   additionalRoles: string[];
+  employmentStatus?: EmploymentStatus;
+  systemRole?: SystemRole;
+  mustChangePassword?: boolean;
   isSetupComplete: boolean;
   background?: string;
   storagePath?: string;

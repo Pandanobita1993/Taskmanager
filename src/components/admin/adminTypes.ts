@@ -23,12 +23,21 @@ export interface Client {
   fee_effective_month?: string;
 }
 
+import type { EmploymentStatus, SystemRole } from '../../lib/staffAuth';
+
 export interface UserFormData {
   id: string;
   name: string;
+  username: string;
+  birth_date: string;
   department: string;
   office: string;
   roles: string[];
+  employment_status: EmploymentStatus;
+  system_role: SystemRole;
+  status_note: string;
+  has_auth?: boolean;
+  usernameManuallyEdited?: boolean;
 }
 
 export const defaultReportSettings: ReportSettings = {

@@ -82,9 +82,14 @@ export default function PaymentFollowups({ scope = 'all', embedded = false, bhxh
     finally { fetching.current = false; setLoading(false); }
   }, [profile.id, scope]);
   useEffect(() => {
+    let lastRefresh = Date.now();
     const initial = window.setTimeout(() => void load(), 0);
-    const refresh = () => { if (!document.hidden) void load(true); };
-    const timer = window.setInterval(refresh, 60000);
+    const refresh = () => {
+      if (document.hidden || Date.now() - lastRefresh < 180000) return;
+      lastRefresh = Date.now();
+      void load(true);
+    };
+    const timer = window.setInterval(refresh, 300000);
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => { window.clearTimeout(initial); window.clearInterval(timer); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };

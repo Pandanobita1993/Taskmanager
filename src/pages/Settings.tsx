@@ -1,18 +1,12 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, FolderOpen, HardDrive, Lock, Save, Unlock, Upload, UserRound } from 'lucide-react';
+import { FolderOpen, HardDrive, KeyRound, Save, Upload, UserRound } from 'lucide-react';
 import { chooseReportsDirectory, getSavedDirectoryName } from '../lib/fileStorage';
 import { cacheProfile, readCachedProfile } from '../lib/profile';
 import type { UserProfile } from '../lib/profile';
 import { supabase } from '../lib/supabase';
 import { getOffice } from '../lib/offices';
-
-interface StaffMember {
-  id: string;
-  name: string;
-  department?: string;
-  office?: string;
-  roles?: string[];
-}
+import { CUSTOM_BG_SENTINEL, loadCustomBackground, saveCustomBackground } from '../lib/backgroundStorage';
+import { EMPLOYMENT_STATUS_META, SYSTEM_ROLE_META } from '../lib/staffAuth';
 
 const BACKGROUNDS = [
   { id: 'bg-gray-50', label: 'Xám', className: 'bg-gray-50' },
@@ -22,13 +16,8 @@ const BACKGROUNDS = [
 ];
 
 export default function Settings() {
-  const [profile, setProfile] = useState<UserProfile>(readCachedProfile());
-  const [users, setUsers] = useState<StaffMember[]>([]);
+  const [profile, setProfile] = useState<UserProfile>(readCachedProfile);
   const [loading, setLoading] = useState(true);
-  const [isLocked, setIsLocked] = useState(() => readCachedProfile().isSetupComplete);
-  const [showUnlockModal, setShowUnlockModal] = useState(false);
-  const [adminPassword, setAdminPassword] = useState('');
-  const [unlockError, setUnlockError] = useState('');
   const [message, setMessage] = useState('');
   const [uploadingBackground, setUploadingBackground] = useState(false);
   const [backgroundError, setBackgroundError] = useState('');
@@ -37,53 +26,29 @@ export default function Settings() {
     return background.startsWith('url(') && !BACKGROUNDS.some(item => item.id === background) ? background : '';
   });
 
+  // Đổi mật khẩu cá nhân
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordMessage, setPasswordMessage] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+
   useEffect(() => {
-    Promise.all([
-      supabase.from('app_users').select('*').eq('is_active', true).order('name'),
-      getSavedDirectoryName(),
-    ]).then(([usersResult, directory]) => {
-      if (usersResult.error) throw usersResult.error;
-      setUsers(usersResult.data || []);
-      const cached = readCachedProfile();
-      const staff = usersResult.data?.find(user => user.id === cached.id);
-      if (staff && cached.isSetupComplete) {
-        const updated = { ...cached, office: getOffice(staff.office) };
-        cacheProfile(updated);
-        setProfile(updated);
-      }
-      if (directory) setProfile((current) => ({ ...current, storagePath: directory }));
-    }).catch((error) => {
-      console.error(error);
-      setMessage('Không thể tải danh sách nhân viên.');
-    }).finally(() => setLoading(false));
+    const sync = () => setProfile(readCachedProfile());
+    window.addEventListener('taskflow-profile-changed', sync);
+    return () => window.removeEventListener('taskflow-profile-changed', sync);
   }, []);
 
-  const selectUser = (userId: string) => {
-    if (isLocked) return;
-    const user = users.find((item) => item.id === userId);
-    if (!user) return;
-    setProfile((current) => ({
-      ...current,
-      id: user.id,
-      fullName: user.name,
-      department: user.department || 'Kế toán',
-      office: getOffice(user.office),
-      additionalRoles: user.roles || [],
-    }));
-  };
-
-  const unlock = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setUnlockError('');
-    const { data, error } = await supabase.rpc('verify_admin_password', { candidate: adminPassword });
-    if (error || data !== true) {
-      setUnlockError('Mật khẩu quản trị viên không chính xác.');
-      return;
+  useEffect(() => {
+    if (readCachedProfile().background === CUSTOM_BG_SENTINEL) {
+      void loadCustomBackground().then(bg => { if (bg) setCustomBackground(bg); });
     }
-    setIsLocked(false);
-    setShowUnlockModal(false);
-    setAdminPassword('');
-  };
+    getSavedDirectoryName()
+      .then(directory => {
+        if (directory) setProfile(current => ({ ...current, storagePath: directory }));
+      })
+      .finally(() => setLoading(false));
+  }, []);
 
   const chooseDirectory = async () => {
     try {
@@ -124,9 +89,10 @@ export default function Settings() {
       context.fillStyle = '#f3f4f6';
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const background = `url(${canvas.toDataURL('image/jpeg', 0.85)})`;
+      const background = `url(${canvas.toDataURL('image/jpeg', 0.82)})`;
+      await saveCustomBackground(background);
       setCustomBackground(background);
-      setProfile(current => ({ ...current, background }));
+      setProfile(current => ({ ...current, background: CUSTOM_BG_SENTINEL }));
       setMessage('Đã chọn ảnh. Nhấn Lưu thiết lập để áp dụng.');
     } catch {
       setBackgroundError('Không thể đọc ảnh này. Vui lòng chọn ảnh khác.');
@@ -138,51 +104,84 @@ export default function Settings() {
 
   const save = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!profile.id || !profile.fullName || uploadingBackground) return;
-    // Khi đã khóa, chỉ lưu giao diện và thư mục; giữ nguyên định danh nhân sự.
-    const updated = isLocked
-      ? { ...readCachedProfile(), background: profile.background, storagePath: profile.storagePath }
-      : { ...profile, isSetupComplete: true };
+    if (!profile.id || uploadingBackground) return;
+    const updated = { ...readCachedProfile(), background: profile.background, storagePath: profile.storagePath };
     try {
       cacheProfile(updated);
       setProfile(updated);
-      setIsLocked(true);
-      setMessage('Đã lưu thiết lập trên thiết bị này.');
+      setMessage('Đã lưu thiết lập giao diện và thư mục trên thiết bị này.');
     } catch {
       setMessage('Không thể lưu thiết lập vì bộ nhớ trình duyệt đã đầy. Vui lòng chọn ảnh nhỏ hơn hoặc ảnh mẫu.');
     }
   };
 
+  const handleChangePassword = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setPasswordError('');
+    setPasswordMessage('');
+    if (newPassword.length < 8) {
+      setPasswordError('Mật khẩu mới phải có ít nhất 8 ký tự.');
+      return;
+    }
+    if (!/[a-zA-Z]/.test(newPassword) || !/\d/.test(newPassword)) {
+      setPasswordError('Mật khẩu mới phải bao gồm cả chữ cái và chữ số.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('Mật khẩu xác nhận không khớp.');
+      return;
+    }
+
+    setPasswordBusy(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordMessage('Đã cập nhật mật khẩu thành công.');
+    } catch (cause: any) {
+      setPasswordError(cause?.message || 'Không thể đổi mật khẩu.');
+    } finally {
+      setPasswordBusy(false);
+    }
+  };
+
+  const statusMeta = profile.employmentStatus ? EMPLOYMENT_STATUS_META[profile.employmentStatus] : null;
+  const roleMeta = profile.systemRole ? SYSTEM_ROLE_META[profile.systemRole] : null;
+
   return (
-    <div className="p-4 sm:p-6 max-w-3xl mx-auto">
-      <div className="mb-6">
+    <div className="p-4 sm:p-6 max-w-3xl mx-auto space-y-6">
+      <div>
         <h1 className="text-2xl font-bold text-gray-800">Thiết lập tài khoản cá nhân</h1>
-        <p className="text-gray-500 mt-1">Chọn nhân viên sử dụng thiết bị này để hệ thống lọc công việc và báo cáo.</p>
+        <p className="text-gray-500 mt-1">Thông tin nhân sự được đồng bộ từ tài khoản đăng nhập. Bạn có thể đổi mật khẩu và tùy chỉnh giao diện tại đây.</p>
       </div>
 
       <form onSubmit={save} className="bg-white/90 p-5 sm:p-8 rounded-xl shadow-sm border border-gray-100 space-y-8">
         <section>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-2 mb-4">
-            <h2 className="text-lg font-semibold text-blue-700 flex items-center gap-2"><UserRound size={19} /> Định danh thiết bị</h2>
-            {isLocked && (
-              <div className="flex items-center gap-3">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-3 py-1"><Lock size={13} /> Đã cố định</span>
-                <button type="button" onClick={() => setShowUnlockModal(true)} className="text-xs text-blue-700 underline">Thay đổi nhân viên</button>
-              </div>
-            )}
+            <h2 className="text-lg font-semibold text-blue-700 flex items-center gap-2"><UserRound size={19} /> Hồ sơ nhân sự</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              {statusMeta && (
+                <span className={`inline-flex items-center text-xs font-semibold border rounded-full px-3 py-1 ${statusMeta.badgeClass}`}>
+                  {statusMeta.label}
+                </span>
+              )}
+              {roleMeta && (
+                <span className={`inline-flex items-center text-xs font-semibold border rounded-full px-3 py-1 ${roleMeta.badgeClass}`}>
+                  {roleMeta.label}
+                </span>
+              )}
+            </div>
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
-            <label className="text-sm font-medium text-gray-700">
+            <div className="text-sm font-medium text-gray-700">
               Họ và tên nhân viên
-              {isLocked ? (
-                <div className="mt-2 px-4 py-3 rounded-lg bg-gray-50 border font-semibold text-gray-900">{profile.fullName}</div>
-              ) : (
-                <select className="mt-2 w-full px-4 py-2.5 border rounded-lg bg-white" value={profile.id || ''} onChange={(event) => selectUser(event.target.value)} required disabled={loading}>
-                  <option value="">{loading ? 'Đang tải...' : '-- Chọn tên của bạn --'}</option>
-                  {users.map((user) => <option key={user.id} value={user.id}>{user.name} — {getOffice(user.office)}</option>)}
-                </select>
-              )}
-            </label>
+              <div className="mt-2 px-4 py-3 rounded-lg bg-gray-50 border font-semibold text-gray-900">{profile.fullName || '-'}</div>
+            </div>
+            <div className="text-sm font-medium text-gray-700">
+              Tên đăng nhập
+              <div className="mt-2 px-4 py-3 rounded-lg bg-gray-50 border font-mono text-gray-800">{profile.username || '-'}</div>
+            </div>
             <div className="text-sm font-medium text-gray-700">
               Nghiệp vụ chính
               <div className="mt-2 px-4 py-3 rounded-lg bg-gray-50 border text-gray-700">{profile.department}</div>
@@ -192,7 +191,6 @@ export default function Settings() {
               <div className="mt-2 px-4 py-3 rounded-lg bg-blue-50 border border-blue-100 text-blue-800">{getOffice(profile.office)}</div>
             </div>
           </div>
-          {!isLocked && <p className="text-xs text-amber-700 mt-3">Sau khi lưu, nhân sự sẽ được cố định trên thiết bị. Cần mật khẩu quản trị để thay đổi.</p>}
         </section>
 
         <section>
@@ -224,14 +222,14 @@ export default function Settings() {
               </label>
             ))}
             <div className="space-y-2">
-              <label htmlFor="custom-background-upload" className={`h-20 rounded-lg border-2 border-dashed flex items-center justify-center gap-2 cursor-pointer bg-cover bg-center ${customBackground && profile.background === customBackground ? 'border-blue-600 ring-2 ring-blue-100' : 'border-gray-300 bg-gray-50 hover:border-blue-400'}`}
+              <label htmlFor="custom-background-upload" className={`h-20 rounded-lg border-2 border-dashed flex items-center justify-center gap-2 cursor-pointer bg-cover bg-center ${customBackground && (profile.background === customBackground || profile.background === CUSTOM_BG_SENTINEL) ? 'border-blue-600 ring-2 ring-blue-100' : 'border-gray-300 bg-gray-50 hover:border-blue-400'}`}
                 style={customBackground ? { backgroundImage: customBackground } : undefined}>
                 <span className="inline-flex items-center gap-1.5 rounded-md bg-white/90 px-2 py-1 text-sm font-medium text-gray-700"><Upload size={16} /> {uploadingBackground ? 'Đang xử lý...' : 'Tải ảnh lên'}</span>
               </label>
               <input id="custom-background-upload" type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadBackground} disabled={loading || uploadingBackground} className="sr-only" />
               <label className="flex items-center gap-2 text-sm cursor-pointer">
-                <input type="radio" name="background" checked={!!customBackground && profile.background === customBackground} disabled={!customBackground || uploadingBackground}
-                  onChange={() => setProfile(current => ({ ...current, background: customBackground }))} /> Ảnh tùy chọn
+                <input type="radio" name="background" checked={!!customBackground && (profile.background === customBackground || profile.background === CUSTOM_BG_SENTINEL)} disabled={!customBackground || uploadingBackground}
+                  onChange={() => setProfile(current => ({ ...current, background: CUSTOM_BG_SENTINEL }))} /> Ảnh tùy chọn
               </label>
             </div>
           </div>
@@ -246,18 +244,40 @@ export default function Settings() {
         </div>
       </form>
 
-      {showUnlockModal && (
-        <div className="fixed inset-0 z-50 bg-black/45 grid place-items-center p-4">
-          <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-sm">
-            <div className="flex items-center gap-3 mb-4"><Unlock className="text-amber-600" /><div><h3 className="font-bold">Mở khóa thiết bị</h3><p className="text-xs text-gray-500">Nhập mật khẩu quản trị để đổi nhân sự.</p></div></div>
-            <form onSubmit={unlock} className="space-y-4">
-              <input type="password" value={adminPassword} onChange={(event) => { setAdminPassword(event.target.value); setUnlockError(''); }} className="w-full px-3 py-2 border rounded-lg" placeholder="Mật khẩu quản trị" autoFocus required />
-              {unlockError && <p role="alert" className="text-xs text-red-700 flex gap-1"><AlertCircle size={14} /> {unlockError}</p>}
-              <div className="flex justify-end gap-2"><button type="button" onClick={() => setShowUnlockModal(false)} className="px-4 py-2 bg-gray-100 rounded-lg">Hủy</button><button className="px-4 py-2 bg-blue-600 text-white rounded-lg">Mở khóa</button></div>
-            </form>
+      <form onSubmit={handleChangePassword} className="bg-white/90 p-5 sm:p-8 rounded-xl shadow-sm border border-gray-100 space-y-4">
+        <h2 className="text-lg font-semibold text-blue-700 border-b pb-2 flex items-center gap-2">
+          <KeyRound size={19} /> Đổi mật khẩu đăng nhập
+        </h2>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Mật khẩu mới (≥ 8 ký tự, gồm chữ và số)</label>
+            <input
+              type="password"
+              required
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className="w-full px-3.5 py-2 border rounded-lg text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Xác nhận mật khẩu mới</label>
+            <input
+              type="password"
+              required
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className="w-full px-3.5 py-2 border rounded-lg text-sm"
+            />
           </div>
         </div>
-      )}
+        {passwordError && <p role="alert" className="text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-3">{passwordError}</p>}
+        {passwordMessage && <p role="status" className="text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-3">{passwordMessage}</p>}
+        <div className="flex justify-end">
+          <button type="submit" disabled={passwordBusy} className="bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white px-5 py-2 rounded-lg text-sm font-semibold">
+            {passwordBusy ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

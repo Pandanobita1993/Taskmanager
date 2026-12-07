@@ -1,16 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Download, FileSpreadsheet, Calendar, Filter } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import * as XLSX from 'xlsx-js-style';
 import type { UserProfile } from '../lib/profile';
-import { buildProfessionalReportSheet, formatDateVN } from '../lib/reportExcelHelper';
 import { readCachedProfile } from '../lib/profile';
 import { localDateKey } from '../lib/date';
 import { saveFileToPreferredDirectory } from '../lib/fileStorage';
 import { getOffice } from '../lib/offices';
 import { loadDebtReportSource } from '../lib/debtReportSource';
-import { buildDebtReportSheet } from '../lib/debtReportExcel';
-import { buildMisaReportSheet } from '../lib/misaReportExcel';
 import { loadReportTasks } from '../lib/reportTasks';
 
 export default function Reports() {
@@ -77,13 +73,19 @@ export default function Reports() {
         });
       }
 
+      const [XLSX, { buildProfessionalReportSheet, formatDateVN }, { buildDebtReportSheet }, { buildMisaReportSheet }, source] = await Promise.all([
+        import('xlsx-js-style'),
+        import('../lib/reportExcelHelper'),
+        import('../lib/debtReportExcel'),
+        import('../lib/misaReportExcel'),
+        loadDebtReportSource([staff.id]),
+      ]);
       const periodStr = startDate && endDate
         ? `(Kỳ báo cáo: Từ ${formatDateVN(startDate)} Đến ${formatDateVN(endDate)})`
         : startDate ? `(Kỳ báo cáo: Từ ${formatDateVN(startDate)})`
         : endDate ? `(Kỳ báo cáo: Đến ${formatDateVN(endDate)})`
         : '(Kỳ báo cáo: Toàn bộ thời gian)';
 
-      const source = await loadDebtReportSource([staff.id]);
       const exportSettings = { ...settings, office_name: getOffice(staff.office) };
       const debtSheet = buildDebtReportSheet(source, allMyTasks, profile.fullName, exportSettings, periodStr, { startDate, endDate });
       const { ws } = buildProfessionalReportSheet(myTasks, profile.fullName, exportSettings, periodStr);
@@ -108,14 +110,14 @@ export default function Reports() {
 
   return (
     <div className="p-6 max-w-3xl mx-auto space-y-6">
-      <div className="bg-white/60 backdrop-blur-md p-5 rounded-xl border border-white/40 shadow-sm">
+      <div className="bg-white/95 p-5 rounded-xl border border-gray-200/80 shadow-sm">
         <h1 className="text-2xl font-bold text-gray-800">Xuất báo cáo kết quả công việc</h1>
         <p className="text-gray-600 mt-1 text-sm font-medium">
           Xuất danh sách công việc cá nhân ra định dạng Excel chuẩn của Công ty TNHH DV Kế toán An An.
         </p>
       </div>
 
-      <div className="bg-white/80 backdrop-blur-md p-6 rounded-xl shadow-sm border border-white/60 space-y-6">
+      <div className="bg-white/95 p-6 rounded-xl shadow-sm border border-gray-200/80 space-y-6">
         <div className="flex items-center gap-3 pb-4 border-b border-gray-100">
           <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center shadow-2xs">
             <Download size={24} />

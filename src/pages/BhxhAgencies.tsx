@@ -5,7 +5,7 @@ import type { FormEvent } from 'react';
 import { Building2, Pencil, Plus, RefreshCw, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { readCachedProfile } from '../lib/profile';
-import { asciiUpper, COMMUNE_TYPES, provinceName, VIETNAM_BANKS, VIETNAM_PROVINCES } from '../lib/bhxhAgencies';
+import { asciiUpper, COMMUNE_TYPES, compareAgencyCodes, provinceName, VIETNAM_BANKS, VIETNAM_PROVINCES } from '../lib/bhxhAgencies';
 import type { AgencyPortal, BhxhAgency, ClientReceiver } from '../lib/bhxhAgencies';
 import type { BhxhClient } from '../lib/bhxhLedger';
 
@@ -25,6 +25,7 @@ export default function BhxhAgencies({ clients }: { clients: BhxhClient[] }) {
   const [search, setSearch] = useState('');
   const [province, setProvince] = useState('');
   const [showInactive, setShowInactive] = useState(false);
+  const [sortBy, setSortBy] = useState<'code_asc' | 'code_desc' | 'name_asc'>('code_asc');
   const [receiver, setReceiver] = useState<ClientReceiver & { requestId: string }>({ client_id: '', unit_id: '', agency_id: '', account_id: '', version: 0, requestId: crypto.randomUUID() });
   const busy = useRef(false);
   const fetching = useRef(false);
@@ -94,10 +95,17 @@ export default function BhxhAgencies({ clients }: { clients: BhxhClient[] }) {
     } catch (cause: any) { setError(cause.message || 'Chưa lưu được cấu hình khách.'); }
     finally { busy.current = false; setSaving(false); }
   }
-  const activeAgencies = data?.agencies.filter(row => row.is_active) || [];
+  const activeAgencies = (data?.agencies.filter(row => row.is_active) || []).sort((a, b) => compareAgencyCodes(a, b, 'asc'));
   const receiverAgency = activeAgencies.find(row => row.id === receiver.agency_id);
   const visible = (data?.agencies || []).filter(row => (showInactive || row.is_active) && (!province || row.province_code === province)
-    && `${row.name} ${row.agency_code} ${row.areas.map(area => `${area.kind} ${area.name}`).join(' ')}`.toLocaleLowerCase('vi').includes(search.toLocaleLowerCase('vi')));
+    && `${row.name} ${row.agency_code} ${row.areas.map(area => `${area.kind} ${area.name}`).join(' ')}`.toLocaleLowerCase('vi').includes(search.toLocaleLowerCase('vi')))
+    .sort((a, b) => {
+      if (sortBy === 'name_asc') {
+        if (a.is_active !== b.is_active) return a.is_active ? -1 : 1;
+        return a.name.localeCompare(b.name, 'vi');
+      }
+      return compareAgencyCodes(a, b, sortBy === 'code_desc' ? 'desc' : 'asc');
+    });
   return <div className="space-y-4">
     <header className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-xl flex gap-2 items-center"><Building2 size={22} /> Cơ sở BHXH</h2><p className="text-sm text-gray-500 mt-1">Thông tin liên hệ, tài khoản nhận và từng địa bàn quản lý.</p></div><div className="flex gap-2"><button className={button} disabled={loading || saving} onClick={() => void refreshDirectory()}><RefreshCw size={16} className="inline mr-1" /> Làm mới danh mục</button><button className="rounded-lg bg-emerald-600 text-white px-3 py-2 text-sm disabled:opacity-50" disabled={!canManageBhxh || !data} onClick={() => edit()}><Plus size={16} className="inline mr-1" /> Thêm cơ sở BHXH</button></div></header>
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
@@ -109,16 +117,16 @@ export default function BhxhAgencies({ clients }: { clients: BhxhClient[] }) {
       <fieldset disabled={!canManageBhxh || saving || !data} className="grid sm:grid-cols-3 gap-3">
         <label className="text-sm">Khách BHXH<ClientSelect aria-label="Khách gắn cơ sở" required value={receiver.client_id} onChange={event => chooseClient(event.target.value)} className={input}><option value="">Chọn khách</option>{clients.filter(row => !row.archived && row.participating !== false).map(row => <option key={row.id} value={row.id} data-search={row.tax_code}>{row.name}</option>)}</ClientSelect></label>
         <label className="text-sm">Mã đơn vị<select aria-label="Mã gắn cơ sở" required value={receiver.unit_id || ''} onChange={event => chooseUnit(event.target.value)} className={input}><option value="">Chọn mã đơn vị</option>{clients.find(client => client.id === receiver.client_id)?.units?.filter(unit => unit.is_active && unit.code).map(unit => <option key={unit.id} value={unit.id}>{bhxhUnitLabel(unit)}</option>)}</select></label>
-        <label className="text-sm">Cơ sở<select aria-label="Cơ sở mặc định" value={receiver.agency_id || ''} onChange={event => setReceiver(previous => ({ ...previous, agency_id: event.target.value, account_id: '', requestId: crypto.randomUUID() }))} className={input}><option value="">Chưa gắn / bỏ mặc định</option>{activeAgencies.map(row => <option key={row.id} value={row.id}>{row.name} · {row.agency_code}</option>)}</select></label>
+        <label className="text-sm">Cơ sở<select aria-label="Cơ sở mặc định" value={receiver.agency_id || ''} onChange={event => setReceiver(previous => ({ ...previous, agency_id: event.target.value, account_id: '', requestId: crypto.randomUUID() }))} className={input}><option value="">Chưa gắn / bỏ mặc định</option>{activeAgencies.map(row => <option key={row.id} value={row.id}>{row.agency_code} · {row.name}</option>)}</select></label>
         <label className="text-sm">Tài khoản<select aria-label="Tài khoản mặc định" required={!!receiver.agency_id} value={receiver.account_id || ''} onChange={event => setReceiver(previous => ({ ...previous, account_id: event.target.value, requestId: crypto.randomUUID() }))} className={input}><option value="">Chọn tài khoản</option>{receiverAgency?.accounts.map(row => <option key={row.id} value={row.id}>{VIETNAM_BANKS.find(bank => bank.bin === row.bank_bin)?.shortName} · {row.account_no}</option>)}</select></label>
       </fieldset>
       {receiver.agency_id && !receiverAgency && <p className="text-xs text-amber-800">Cơ sở mặc định cũ đã ngừng sử dụng; chọn lại trước khi tạo lệnh nhắc.</p>}
       <button disabled={!canManageBhxh || saving || !data || !receiver.client_id || !receiver.unit_id} className={`${button} bg-white`}>{saving ? 'Đang lưu…' : 'Lưu mặc định cho mã'}</button>
     </form>
-    <div className="flex flex-wrap gap-3"><input aria-label="Tìm cơ sở hoặc địa bàn" placeholder="Tìm tên, mã cơ sở hoặc địa bàn…" value={search} onChange={event => setSearch(event.target.value)} className={`${input} flex-1 min-w-48`} /><select aria-label="Lọc tỉnh cơ sở" value={province} onChange={event => setProvince(event.target.value)} className={`${input} sm:w-64`}><option value="">Tất cả tỉnh / thành phố</option>{VIETNAM_PROVINCES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></div>
+    <div className="flex flex-wrap gap-3"><input aria-label="Tìm cơ sở hoặc địa bàn" placeholder="Tìm tên, mã cơ sở hoặc địa bàn…" value={search} onChange={event => setSearch(event.target.value)} className={`${input} flex-1 min-w-48`} /><select aria-label="Lọc tỉnh cơ sở" value={province} onChange={event => setProvince(event.target.value)} className={`${input} sm:w-60`}><option value="">Tất cả tỉnh / thành phố</option>{VIETNAM_PROVINCES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select><select aria-label="Sắp xếp danh sách cơ sở" value={sortBy} onChange={event => setSortBy(event.target.value as any)} className={`${input} sm:w-64 font-medium text-emerald-800`}><option value="code_asc">Mã cơ quan (0 → 9 tăng dần)</option><option value="code_desc">Mã cơ quan (9 → 0 giảm dần)</option><option value="name_asc">Tên cơ quan (A → Z)</option></select></div>
     <label className="text-xs text-gray-600 flex items-center gap-2"><input type="checkbox" checked={showInactive} onChange={event => setShowInactive(event.target.checked)} /> Hiện cơ sở ngừng sử dụng</label>
     {loading && !data ? <p className="text-sm text-gray-500">Đang tải cơ sở BHXH…</p> : data && !visible.length ? <p className="rounded-xl border p-6 text-sm text-gray-500">Chưa có cơ sở phù hợp. Thêm cơ sở để thiết lập thông tin đóng tiền.</p> : visible.map(row => <article key={row.id} className="rounded-xl border border-gray-200 bg-white p-4 space-y-3">
-      <div className="flex flex-wrap justify-between gap-3"><div><h3 className="font-bold text-gray-800">{row.name}{!row.is_active && <span className="text-xs text-gray-500 ml-2">Ngừng sử dụng</span>}</h3><p className="text-xs text-gray-500 mt-1">Mã cơ sở {row.agency_code} · {provinceName(row.province_code)}</p></div><button disabled={!canManageBhxh} className={button} onClick={() => edit(row)}><Pencil size={14} className="inline mr-1" /> Sửa cơ sở</button></div>
+      <div className="flex flex-wrap justify-between gap-3"><div><h3 className="font-bold text-gray-800 flex items-center gap-2 flex-wrap"><span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200" title="Mã cơ quan BHXH">Mã {row.agency_code}</span><span>{row.name}</span>{!row.is_active && <span className="text-xs text-gray-500 ml-1">(Ngừng sử dụng)</span>}</h3><p className="text-xs text-gray-500 mt-1">Mã cơ quan BHXH: <strong className="font-mono text-gray-700">{row.agency_code}</strong> · {provinceName(row.province_code)}</p></div><button disabled={!canManageBhxh} className={button} onClick={() => edit(row)}><Pencil size={14} className="inline mr-1" /> Sửa cơ sở</button></div>
       <p className="text-sm text-gray-600">{row.address} · Điện thoại: {row.phone}</p>
       <div className="space-y-2">{row.accounts.map(account => <p key={account.id} className="rounded-lg bg-gray-50 p-3 text-sm break-words"><strong>{VIETNAM_BANKS.find(bank => bank.bin === account.bank_bin)?.shortName}</strong> · {account.account_no}<span className="block text-xs mt-1">{account.account_name}{account.branch && ` · ${account.branch}`}</span></p>)}</div>
       <div className="flex flex-wrap gap-2">{row.areas.map(area => <span key={area.id} className="rounded-full bg-emerald-50 px-3 py-1 text-xs text-emerald-800">{area.kind} {area.name}{area.commune_code && ` · ${area.commune_code}`}</span>)}</div>
