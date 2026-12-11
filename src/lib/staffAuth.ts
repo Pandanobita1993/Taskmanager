@@ -15,6 +15,7 @@ export interface StaffProfileRow {
   system_role: SystemRole;
   must_change_password: boolean;
   is_active: boolean;
+  can_manage_announcements?: boolean;
 }
 
 export const EMPLOYMENT_STATUS_META: Record<EmploymentStatus, { label: string; badgeClass: string }> = {
@@ -84,6 +85,19 @@ export function usernameToAuthEmail(usernameOrEmail: string): string {
 
 export function isHrOrSysAdmin(role?: string | null): boolean {
   return role === 'hr_admin' || role === 'sys_admin';
+}
+
+export function canManageAnnouncements(profile: {
+  systemRole?: string | null;
+  additionalRoles?: string[];
+  canManageAnnouncements?: boolean;
+}): boolean {
+  return (
+    Boolean(profile.canManageAnnouncements) ||
+    isHrOrSysAdmin(profile.systemRole) ||
+    Boolean(profile.additionalRoles?.includes('announcements')) ||
+    Boolean(profile.additionalRoles?.includes('manager'))
+  );
 }
 
 export async function fetchMyStaffProfile(): Promise<StaffProfileRow | null> {

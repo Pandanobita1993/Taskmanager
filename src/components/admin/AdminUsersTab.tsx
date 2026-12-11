@@ -261,6 +261,9 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
                 <label className="flex items-center gap-2">
                   <input type="checkbox" checked={userForm.roles.includes('khac')} onChange={() => onToggleUserRole('khac')} /> Việc khác
                 </label>
+                <label className="flex items-center gap-2 font-medium text-blue-700">
+                  <input type="checkbox" checked={userForm.roles.includes('announcements')} onChange={() => onToggleUserRole('announcements')} /> Đăng thông báo nội bộ
+                </label>
               </div>
             </div>
 
@@ -305,9 +308,16 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
                       {u.status_note && <div className="text-[11px] text-gray-400 mt-1 max-w-[180px] truncate" title={u.status_note}>{u.status_note}</div>}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${roleMeta.badgeClass}`}>
-                        {roleMeta.label}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${roleMeta.badgeClass}`}>
+                          {roleMeta.label}
+                        </span>
+                        {u.roles?.includes('announcements') && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-blue-700 border border-blue-200">
+                            Đăng thông báo
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3 px-4">
                       <div className="flex flex-wrap items-center gap-1.5">

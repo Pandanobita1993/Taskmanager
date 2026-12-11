@@ -11,6 +11,7 @@ export interface UserProfile {
   employmentStatus?: EmploymentStatus;
   systemRole?: SystemRole;
   mustChangePassword?: boolean;
+  canManageAnnouncements?: boolean;
   isSetupComplete: boolean;
   background?: string;
   storagePath?: string;

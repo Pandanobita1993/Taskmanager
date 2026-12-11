@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
-import { Clock, BarChart3, Settings as SettingsIcon, Menu, Bell, Shield, Building2, CalendarClock, LogOut } from 'lucide-react';
+import { Clock, BarChart3, Settings as SettingsIcon, Menu, Bell, Shield, Building2, CalendarClock, LogOut, Megaphone } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { cacheProfile, defaultProfile, PROFILE_CACHE_KEY, readCachedProfile } from './lib/profile';
 import { getOffice } from './lib/offices';
@@ -8,6 +8,7 @@ import type { UserProfile } from './lib/profile';
 import { CUSTOM_BG_SENTINEL, loadCustomBackground } from './lib/backgroundStorage';
 import { EMPLOYMENT_STATUS_META, fetchMyStaffProfile, isHrOrSysAdmin } from './lib/staffAuth';
 import { ForcePasswordChangeScreen, LoginScreen } from './pages/Login';
+import { CompanyAnnouncementsPanel } from './components/CompanyAnnouncementsPanel';
 
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const NewTask = lazy(() => import('./pages/NewTask'));
@@ -21,10 +22,33 @@ const SettingsPage = lazy(() => import('./pages/Settings'));
 const AdminPage = lazy(() => import('./pages/Admin'));
 const MascotCompanion = lazy(() => import('./components/mascot/MascotCompanion').then(m => ({ default: m.MascotCompanion })));
 
+const ANNOUNCEMENTS_RAIL_KEY = 'taskflow_announcements_rail_open';
+
 function Layout({ profile, onLogout, children }: { profile: UserProfile; onLogout: () => Promise<void>; children: React.ReactNode }) {
   const [customBgUrl, setCustomBgUrl] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [desktopRailOpen, setDesktopRailOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(ANNOUNCEMENTS_RAIL_KEY) !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const [mobileAnnouncementsOpen, setMobileAnnouncementsOpen] = useState(false);
+  const [announcementCount, setAnnouncementCount] = useState(0);
   const location = useLocation();
+
+  const toggleDesktopRail = useCallback(() => {
+    setDesktopRailOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(ANNOUNCEMENTS_RAIL_KEY, String(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     if (profile.background === CUSTOM_BG_SENTINEL) {
@@ -137,14 +161,39 @@ function Layout({ profile, onLogout, children }: { profile: UserProfile; onLogou
             <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold uppercase text-sm shadow-2xs">
               {profile.fullName ? profile.fullName.charAt(0) : 'U'}
             </div>
+            <button
+              type="button"
+              onClick={() => setMobileAnnouncementsOpen(true)}
+              aria-label="Mở thông báo nội bộ"
+              title="Thông báo nội bộ"
+              className="xl:hidden relative inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-blue-50 hover:text-blue-700"
+            >
+              <Megaphone size={15} />
+              <span className="hidden sm:inline">Thông báo</span>
+              {announcementCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold leading-none">
+                  {announcementCount}
+                </span>
+              )}
+            </button>
           </div>
         </header>
-        <div className="flex-1 overflow-auto">
-          {children}
+        <div className="flex-1 min-h-0 flex overflow-hidden">
+          <div className="flex-1 min-w-0 overflow-auto">
+            {children}
+          </div>
+          <CompanyAnnouncementsPanel
+            profile={profile}
+            desktopOpen={desktopRailOpen}
+            onToggleDesktop={toggleDesktopRail}
+            mobileOpen={mobileAnnouncementsOpen}
+            onCloseMobile={() => setMobileAnnouncementsOpen(false)}
+            onCountChange={setAnnouncementCount}
+          />
         </div>
       </main>
       <Suspense fallback={null}>
-        <MascotCompanion profile={profile} />
+        <MascotCompanion profile={profile} rightPanelOpen={desktopRailOpen} />
       </Suspense>
     </div>
   );
@@ -194,6 +243,7 @@ function App() {
         employmentStatus: staff.employment_status,
         systemRole: staff.system_role,
         mustChangePassword: staff.must_change_password,
+        canManageAnnouncements: Boolean(staff.can_manage_announcements),
         isSetupComplete: true,
       };
       cacheProfile(synced);
