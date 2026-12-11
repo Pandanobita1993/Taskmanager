@@ -100,7 +100,6 @@ export const PuppetAvatar: React.FC<PuppetAvatarProps> = ({
   }, [isSleeping, isAlert, isWorking]);
 
   const eyesClosed = !hasEyeAccessory && (isSleeping || isCelebrating || isChill || blink);
-  const isWaving = isHovered || isCelebrating || idleWave;
   const base = import.meta.env.BASE_URL || '/';
   const hasDedicatedHead = isFeminine && DEDICATED_FEMININE_HEADS.has(mascotType);
   const headKey = hasDedicatedHead ? `${mascotType}_feminine` : mascotType;
@@ -117,17 +116,8 @@ export const PuppetAvatar: React.FC<PuppetAvatarProps> = ({
     ? 'puppet-head-happy'
     : 'puppet-head-idle';
 
-  // For female: viewer-left arm is free to wave hello, viewer-right arm carries the chic handbag!
-  // For male: viewer-right arm waves hello, viewer-left arm sways/cheers!
-  const leftArmAnim = isFeminine
-    ? isWaving
-      ? 'puppet-arm-l-cheer'
-      : isWorking
-      ? 'puppet-arm-l-work'
-      : isSleeping
-      ? ''
-      : 'puppet-arm-l-idle'
-    : isCelebrating
+  // Natural anatomically-matched shoulder sway for bent hands-on-hip arms (no awkward upside-down elbow wave!)
+  const leftArmAnim = isCelebrating || isHovered || idleWave
     ? 'puppet-arm-l-cheer'
     : isWorking
     ? 'puppet-arm-l-work'
@@ -135,13 +125,7 @@ export const PuppetAvatar: React.FC<PuppetAvatarProps> = ({
     ? ''
     : 'puppet-arm-l-idle';
 
-  const rightArmAnim = isFeminine
-    ? isCelebrating
-      ? 'puppet-arm-r-work'
-      : isSleeping
-      ? ''
-      : 'puppet-arm-r-idle'
-    : isWaving
+  const rightArmAnim = isCelebrating || isHovered || idleWave
     ? 'puppet-arm-r-wave'
     : isWorking
     ? 'puppet-arm-r-work'
@@ -181,8 +165,8 @@ export const PuppetAvatar: React.FC<PuppetAvatarProps> = ({
         style={{
           ...lightLock,
           left: '50%',
-          top: isFeminine ? '72%' : '87.5%',
-          width: isFeminine ? '20.5%' : '35%',
+          top: isFeminine ? '75%' : '88.5%',
+          width: isFeminine ? '18.5%' : '31%',
           height: 'auto',
           transform: 'translateX(-50%)',
           zIndex: 1,
@@ -200,16 +184,16 @@ export const PuppetAvatar: React.FC<PuppetAvatarProps> = ({
         className={`absolute pointer-events-none select-none ${leftArmAnim}`}
         style={{
           ...lightLock,
-          left: isFeminine ? '24%' : '23%',
-          top: isFeminine ? '48.5%' : '50%',
-          width: isFeminine ? '17%' : '18%',
+          left: isFeminine ? '27.2%' : '26.5%',
+          top: isFeminine ? '56.5%' : '57.5%',
+          width: isFeminine ? '14.5%' : '15%',
           height: 'auto',
-          transformOrigin: '75% 18%',
+          transformOrigin: '76% 18%',
           zIndex: 2,
         }}
       />
 
-      {/* LAYER 2B: AI-painted Right Arm (viewer's right — male waves, female holds chic handbag!) */}
+      {/* LAYER 2B: AI-painted Right Arm (viewer's right — symmetric clean arm, no baked handbag) */}
       <img
         src={`${base}mascot/puppet/outfits/${outfitKey}_arm_right.webp`}
         alt=""
@@ -220,11 +204,11 @@ export const PuppetAvatar: React.FC<PuppetAvatarProps> = ({
         className={`absolute pointer-events-none select-none ${rightArmAnim}`}
         style={{
           ...lightLock,
-          left: isFeminine ? '58%' : '59%',
-          top: isFeminine ? '49%' : '50%',
-          width: isFeminine ? '23.5%' : '18%',
+          left: isFeminine ? '58.3%' : '58.5%',
+          top: isFeminine ? '56.5%' : '57.5%',
+          width: isFeminine ? '14.5%' : '15%',
           height: 'auto',
-          transformOrigin: '25% 18%',
+          transformOrigin: '24% 18%',
           zIndex: 2,
         }}
       />
@@ -240,24 +224,24 @@ export const PuppetAvatar: React.FC<PuppetAvatarProps> = ({
         className="absolute pointer-events-none select-none puppet-torso-breathe"
         style={{
           ...lightLock,
-          left: isFeminine ? '34%' : '33.5%',
-          top: isFeminine ? '45%' : '46%',
-          width: isFeminine ? '32%' : '33%',
+          left: isFeminine ? '36.25%' : '35.75%',
+          top: isFeminine ? '53.5%' : '54%',
+          width: isFeminine ? '27.5%' : '28.5%',
           height: 'auto',
           transformOrigin: '50% 85%',
           zIndex: 3,
         }}
       />
 
-      {/* LAYER 4: Articulated 60 FPS Head Group (AI Head WebP + Head-Locked Accessories) */}
+      {/* LAYER 4: Articulated 60 FPS Head Group (Big-head Chibi 68% + Head-Locked Accessories) */}
       <div
         className={`absolute pointer-events-none ${headAnim}`}
         style={{
-          left: '21%',
-          top: '2%',
-          width: '58%',
-          height: '58%',
-          transformOrigin: '50% 90%',
+          left: '16%',
+          top: '1%',
+          width: '68%',
+          height: '68%',
+          transformOrigin: '50% 88%',
           zIndex: 4,
           ...lightLock,
         }}
