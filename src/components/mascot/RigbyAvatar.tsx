@@ -172,6 +172,7 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
 
     let cancelled = false;
     let rafId = 0;
+    let cleanupRenderer: (() => void) | null = null;
 
     const init = async () => {
       const gl =
@@ -197,6 +198,7 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
       const pose = new Pose(sk);
       const state = new AnimationState();
       const renderer = new WebGLRenderer(gl);
+      cleanupRenderer = () => renderer.dispose();
 
       const textures = renderer.imageTextures(
         new Map<string, HTMLImageElement>([
@@ -214,7 +216,6 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
       const headBoneIdx = sk.bones.findIndex((b: { name: string }) => b.name === 'head');
       const setupHeadWorld = (() => {
         pose.setToSetup(sk);
-        pose.updateWorld(sk);
         const w = headBoneIdx >= 0 ? pose.world[headBoneIdx] : null;
         return w ? { tx: w.tx, ty: w.ty, rot: w.rotation() } : { tx: 0, ty: 150, rot: 0 };
       })();
@@ -230,44 +231,48 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
 
       const frame = (now: number) => {
         if (cancelled) return;
-        const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
-        lastTime = now;
+        try {
+          const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+          lastTime = now;
 
-        // Smooth 0.22s crossfade blend whenever target animation changes!
-        if (targetAnimRef.current !== currentAnimRef.current) {
-          currentAnimRef.current = targetAnimRef.current;
-          state.setAnimation(sk, 0, currentAnimRef.current, true, 0.22);
+          // Smooth 0.22s crossfade blend whenever target animation changes!
+          if (targetAnimRef.current !== currentAnimRef.current) {
+            currentAnimRef.current = targetAnimRef.current;
+            state.setAnimation(sk, 0, currentAnimRef.current, true, 0.22);
+          }
+
+          state.update(dt);
+          pose.reset(sk);
+          state.apply(sk, pose);
+          if (headSlotIdx >= 0) {
+            pose.attachment[headSlotIdx] = eyesClosedRef.current ? 'head_closed' : 'head';
+          }
+          pose.updateWorld(sk);
+
+          gl.viewport(0, 0, pxSize, pxSize);
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+
+          // World spans x: -150..150, y: 0..300; camera zoom fits 330 world units so raised waving hands never clip
+          const worldSpan = 330;
+          const zoom = pxSize / worldSpan;
+          renderer.begin(pxSize, pxSize, { x: 0, y: 156, zoom });
+          renderer.drawSkeleton(sk, pose, textures);
+          renderer.end();
+
+          // Sync Head-Locked Accessory overlay to live Rigby2D head bone transform!
+          if (accHeadRef.current && headBoneIdx >= 0) {
+            const hw = pose.world[headBoneIdx];
+            const dxPx = ((hw.tx - setupHeadWorld.tx) / worldSpan) * size;
+            const dyPx = -((hw.ty - setupHeadWorld.ty) / worldSpan) * size;
+            const dRot = -(hw.rotation() - setupHeadWorld.rot);
+            accHeadRef.current.style.transform = `translate3d(${dxPx.toFixed(2)}px, ${dyPx.toFixed(2)}px, 0) rotate(${dRot.toFixed(2)}deg)`;
+          }
+
+          rafId = window.requestAnimationFrame(frame);
+        } catch {
+          if (!cancelled) setWebglFailed(true);
         }
-
-        state.update(dt);
-        pose.setToSetup(sk);
-        state.apply(sk, pose);
-        if (headSlotIdx >= 0) {
-          pose.attachments[headSlotIdx] = eyesClosedRef.current ? 'head_closed' : 'head';
-        }
-        pose.updateWorld(sk);
-
-        gl.viewport(0, 0, pxSize, pxSize);
-        gl.clearColor(0, 0, 0, 0);
-        gl.clear(gl.COLOR_BUFFER_BIT);
-
-        // World spans x: -150..150, y: 0..300; camera zoom fits 330 world units so raised waving hands never clip
-        const worldSpan = 330;
-        const zoom = pxSize / worldSpan;
-        renderer.begin(pxSize, pxSize, { x: 0, y: 156, zoom });
-        renderer.drawSkeleton(sk, pose, textures);
-        renderer.end();
-
-        // Sync Head-Locked Accessory overlay to live Rigby2D head bone transform!
-        if (accHeadRef.current && headBoneIdx >= 0) {
-          const hw = pose.world[headBoneIdx];
-          const dxPx = ((hw.tx - setupHeadWorld.tx) / worldSpan) * size;
-          const dyPx = -((hw.ty - setupHeadWorld.ty) / worldSpan) * size;
-          const dRot = -(hw.rotation() - setupHeadWorld.rot);
-          accHeadRef.current.style.transform = `translate3d(${dxPx.toFixed(2)}px, ${dyPx.toFixed(2)}px, 0) rotate(${dRot.toFixed(2)}deg)`;
-        }
-
-        rafId = window.requestAnimationFrame(frame);
       };
 
       rafId = window.requestAnimationFrame(frame);
@@ -280,6 +285,7 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
     return () => {
       cancelled = true;
       if (rafId) window.cancelAnimationFrame(rafId);
+      cleanupRenderer?.();
     };
   }, [base, outfitKey, headKey, size, webglFailed]);
 

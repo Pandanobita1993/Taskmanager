@@ -7,4 +7,5 @@ export class WebGLRenderer {
   begin(width: number, height: number, camera?: { x: number; y: number; zoom: number }): void;
   drawSkeleton(skeleton: any, pose: any, textures: (name: string) => unknown): void;
   end(): void;
+  dispose(): void;
 }

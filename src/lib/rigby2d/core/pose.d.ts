@@ -1,7 +1,8 @@
 export class Pose {
   constructor(skeleton: any);
-  world: Array<{ m00: number; m01: number; m10: number; m11: number; tx: number; ty: number; rotation(): number }>;
-  attachments: Array<string | null>;
+  world: Array<{ a: number; b: number; c: number; d: number; tx: number; ty: number; rotation(): number }>;
+  attachment: Array<string | null>;
+  reset(skeleton: any): void;
   setToSetup(skeleton: any): void;
   updateWorld(skeleton: any): void;
 }
