@@ -185,28 +185,28 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
 
       const [
         rigJson,
+        deskFrontImg,
+        deskChairImg,
         torsoImg,
-        armLImg,
-        armRImg,
+        armCoffeeRImg,
         armWaveRImg,
         armCheerRImg,
         armCheerLImg,
         armWorkLImg,
         armWorkRImg,
-        legsImg,
         headOpenImg,
         headClosedImg,
       ] = await Promise.all([
         fetchRigJson(`${base}mascot/puppet/rigs/office_${outfitKey}.json`),
+        loadImage(`${base}mascot/puppet/outfits/desk_front.webp`),
+        loadImage(`${base}mascot/puppet/outfits/desk_chair.webp`),
         loadImage(`${base}mascot/puppet/outfits/${outfitKey}_torso.webp`),
-        loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_left.webp`),
-        loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_right.webp`),
+        loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_coffee_r.webp`),
         loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_wave_r.webp`),
         loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_cheer_r.webp`),
         loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_cheer_l.webp`),
         loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_work_l.webp`),
         loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_work_r.webp`),
-        loadImage(`${base}mascot/puppet/outfits/${outfitKey}_legs.webp`),
         loadImage(`${base}mascot/puppet/heads/${headKey}_open.webp`),
         loadImage(`${base}mascot/puppet/heads/${headKey}_closed.webp`),
       ]);
@@ -220,15 +220,15 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
 
       const textures = renderer.imageTextures(
         new Map<string, HTMLImageElement>([
+          ['desk_front', deskFrontImg],
+          ['desk_chair', deskChairImg],
           [`${outfitKey}_torso`, torsoImg],
-          [`${outfitKey}_arm_left`, armLImg],
-          [`${outfitKey}_arm_right`, armRImg],
+          [`${outfitKey}_arm_coffee_r`, armCoffeeRImg],
           [`${outfitKey}_arm_wave_r`, armWaveRImg],
           [`${outfitKey}_arm_cheer_r`, armCheerRImg],
           [`${outfitKey}_arm_cheer_l`, armCheerLImg],
           [`${outfitKey}_arm_work_l`, armWorkLImg],
           [`${outfitKey}_arm_work_r`, armWorkRImg],
-          [`${outfitKey}_legs`, legsImg],
           ['head_open', headOpenImg],
           ['head_closed', headClosedImg],
         ]),
@@ -237,8 +237,6 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
 
       const slotIdx = (name: string) => sk.slots.findIndex((s: { name: string }) => s.name === name);
       const headSlotIdx = slotIdx('head');
-      const armLSlotIdx = slotIdx('arm_left');
-      const armRSlotIdx = slotIdx('arm_right');
       const poseArmLSlotIdx = slotIdx('pose_arm_l');
       const poseArmRSlotIdx = slotIdx('pose_arm_r');
       const headBoneIdx = sk.bones.findIndex((b: { name: string }) => b.name === 'head');
@@ -273,29 +271,22 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
           pose.reset(sk);
           state.apply(sk, pose);
 
-          // Swap hand-drawn arm pose attachments cleanly per active animation!
+          // Swap seated desk-buddy arm poses cleanly per active animation!
           const anim = currentAnimRef.current;
-          if (armLSlotIdx >= 0 && armRSlotIdx >= 0 && poseArmLSlotIdx >= 0 && poseArmRSlotIdx >= 0) {
+          if (poseArmLSlotIdx >= 0 && poseArmRSlotIdx >= 0) {
             if (anim === 'wave') {
-              pose.attachment[armLSlotIdx] = 'arm_left';
-              pose.attachment[armRSlotIdx] = null;
-              pose.attachment[poseArmLSlotIdx] = null;
+              pose.attachment[poseArmLSlotIdx] = 'work';
               pose.attachment[poseArmRSlotIdx] = 'wave';
             } else if (anim === 'celebrating' || anim === 'alert') {
-              pose.attachment[armLSlotIdx] = null;
-              pose.attachment[armRSlotIdx] = null;
               pose.attachment[poseArmLSlotIdx] = 'cheer';
               pose.attachment[poseArmRSlotIdx] = 'cheer';
-            } else if (anim === 'working') {
-              pose.attachment[armLSlotIdx] = null;
-              pose.attachment[armRSlotIdx] = null;
+            } else if (anim === 'working' || anim === 'sleeping') {
               pose.attachment[poseArmLSlotIdx] = 'work';
               pose.attachment[poseArmRSlotIdx] = 'work';
             } else {
-              pose.attachment[armLSlotIdx] = 'arm_left';
-              pose.attachment[armRSlotIdx] = 'arm_right';
-              pose.attachment[poseArmLSlotIdx] = null;
-              pose.attachment[poseArmRSlotIdx] = null;
+              // idle / relaxed / coffee / chill: sipping iced coffee / boba at the desk!
+              pose.attachment[poseArmLSlotIdx] = 'work';
+              pose.attachment[poseArmRSlotIdx] = 'coffee';
             }
           }
 
@@ -308,10 +299,10 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
           gl.clearColor(0, 0, 0, 0);
           gl.clear(gl.COLOR_BUFFER_BIT);
 
-          // World spans x: -150..150, y: 0..300; camera zoom fits 330 world units so raised waving hands never clip
-          const worldSpan = 330;
+          // Seated Desk-Buddy framing: fits full wooden desk + laptop + raised waving/cheering/coffee hands cleanly
+          const worldSpan = 340;
           const zoom = pxSize / worldSpan;
-          renderer.begin(pxSize, pxSize, { x: 0, y: 156, zoom });
+          renderer.begin(pxSize, pxSize, { x: 0, y: 152, zoom });
           renderer.drawSkeleton(sk, pose, textures);
           renderer.end();
 

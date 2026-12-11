@@ -601,7 +601,7 @@ const MascotCompanionInner: React.FC<{ profile: UserProfile; userKey: string; ri
               accessory={state.equippedAccessory}
               variant={state.mascotVariant || 'default'}
               eggIncubation={state.eggIncubation}
-              size={84}
+              size={98}
               withBadgeBg={false}
               isPetting={isPetting}
             />
@@ -613,7 +613,7 @@ const MascotCompanionInner: React.FC<{ profile: UserProfile; userKey: string; ri
               accessory={state.equippedAccessory}
               variant={state.mascotVariant || 'default'}
               eggIncubation={state.eggIncubation}
-              size={58}
+              size={68}
               withBadgeBg={false}
               isPetting={isPetting}
             />
