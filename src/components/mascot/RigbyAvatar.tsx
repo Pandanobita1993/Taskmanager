@@ -194,6 +194,8 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
         armCheerLImg,
         armWorkLImg,
         armWorkRImg,
+        armTypeDownLImg,
+        armTypeDownRImg,
         headOpenImg,
         headClosedImg,
       ] = await Promise.all([
@@ -207,6 +209,8 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
         loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_cheer_l.webp`),
         loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_work_l.webp`),
         loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_work_r.webp`),
+        loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_type_down_l.webp`),
+        loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_type_down_r.webp`),
         loadImage(`${base}mascot/puppet/heads/${headKey}_open.webp`),
         loadImage(`${base}mascot/puppet/heads/${headKey}_closed.webp`),
       ]);
@@ -229,6 +233,8 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
           [`${outfitKey}_arm_cheer_l`, armCheerLImg],
           [`${outfitKey}_arm_work_l`, armWorkLImg],
           [`${outfitKey}_arm_work_r`, armWorkRImg],
+          [`${outfitKey}_arm_type_down_l`, armTypeDownLImg],
+          [`${outfitKey}_arm_type_down_r`, armTypeDownRImg],
           ['head_open', headOpenImg],
           ['head_closed', headClosedImg],
         ]),
@@ -280,7 +286,10 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
             } else if (anim === 'celebrating' || anim === 'alert') {
               pose.attachment[poseArmLSlotIdx] = 'cheer';
               pose.attachment[poseArmRSlotIdx] = 'cheer';
-            } else if (anim === 'working' || anim === 'sleeping') {
+            } else if (anim === 'working') {
+              pose.attachment[poseArmLSlotIdx] = 'type_down';
+              pose.attachment[poseArmRSlotIdx] = 'type_down';
+            } else if (anim === 'sleeping') {
               pose.attachment[poseArmLSlotIdx] = 'work';
               pose.attachment[poseArmRSlotIdx] = 'work';
             } else {
