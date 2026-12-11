@@ -29,6 +29,12 @@ const DEFAULT_ANCHORS: MascotAnchors = {
 };
 
 const MASCOT_ANCHORS: Record<string, MascotAnchors> = {
+  /** Universal anchor for normalized 192x192 modular puppet head group */
+  puppet_head: {
+    headTop: { x: 50, y: 12, w: 58 },
+    eyes: { x: 50, y: 55, w: 68 },
+    side: { x: 85, y: 73, w: 30 },
+  },
   capybara: {
     headTop: { x: 47.1, y: 9.5, w: 46 },
     eyes: { x: 47.1, y: 30.5, w: 57 },

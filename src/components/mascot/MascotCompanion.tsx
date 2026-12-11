@@ -34,6 +34,7 @@ import { MascotAvatar } from './MascotAvatar';
 
 interface MascotCompanionProps {
   profile: UserProfile;
+  rightPanelOpen?: boolean;
 }
 
 const DEFAULT_STATS: MascotTaskStats = {
@@ -42,15 +43,16 @@ const DEFAULT_STATS: MascotTaskStats = {
   completedTodayCount: 0,
 };
 
-export const MascotCompanion: React.FC<MascotCompanionProps> = ({ profile }) => {
+export const MascotCompanion: React.FC<MascotCompanionProps> = ({ profile, rightPanelOpen = true }) => {
   if (!profile.isSetupComplete) return null;
   const userKey = getMascotUserKey({ id: profile.id, fullName: profile.fullName });
-  return <MascotCompanionInner key={userKey} profile={profile} userKey={userKey} />;
+  return <MascotCompanionInner key={userKey} profile={profile} userKey={userKey} rightPanelOpen={rightPanelOpen} />;
 };
 
-const MascotCompanionInner: React.FC<{ profile: UserProfile; userKey: string }> = ({
+const MascotCompanionInner: React.FC<{ profile: UserProfile; userKey: string; rightPanelOpen: boolean }> = ({
   profile,
   userKey,
+  rightPanelOpen,
 }) => {
   const [state, setState] = useState<MascotState>(() => loadMascotState(userKey, profile.fullName));
   const [stats, setStats] = useState<MascotTaskStats>(DEFAULT_STATS);
@@ -208,7 +210,7 @@ const MascotCompanionInner: React.FC<{ profile: UserProfile; userKey: string }> 
       ref={containerRef}
       data-darkreader-ignore=""
       style={{ colorScheme: 'only light', forcedColorAdjust: 'none' }}
-      className="fixed right-3 sm:right-5 top-1/2 -translate-y-1/2 z-30 flex items-center gap-3 pointer-events-none"
+      className={`fixed right-3 sm:right-5 ${rightPanelOpen ? 'xl:right-[292px]' : 'xl:right-14'} bottom-4 z-30 flex items-end gap-3 pointer-events-none transition-all`}
     >
       {/* Expanded Attendance & Wardrobe Popover (opens to the left of the Capybara) */}
       {isOpen && (

@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useState } from 'react';
+import React, { lazy, Suspense } from 'react';
 import {
   ENABLE_EGG_INCUBATION,
   type MascotAccessoryId,
@@ -7,12 +7,9 @@ import {
   type MascotType,
   type MascotVariant,
 } from '../../lib/mascot';
-import { SPRITE_MASCOTS, SpriteAvatar } from './SpriteAvatar';
+import { PuppetAvatar } from './PuppetAvatar';
 
-const CapybaraAvatar = lazy(() => import('./CapybaraAvatar').then(m => ({ default: m.CapybaraAvatar })));
 const EggAvatar = lazy(() => import('./EggAvatar').then(m => ({ default: m.EggAvatar })));
-const GoatAvatar = lazy(() => import('./GoatAvatar').then(m => ({ default: m.GoatAvatar })));
-const ZodiacAvatar = lazy(() => import('./ZodiacAvatar').then(m => ({ default: m.ZodiacAvatar })));
 
 interface MascotAvatarProps {
   mascotType?: MascotType;
@@ -31,8 +28,6 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
   eggIncubation,
   ...props
 }) => {
-  const [spriteFailed, setSpriteFailed] = useState(false);
-
   if (ENABLE_EGG_INCUBATION && eggIncubation && !eggIncubation.hatched) {
     return (
       <Suspense fallback={<div style={{ width: props.size || 64, height: props.size || 64 }} />}>
@@ -46,19 +41,5 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
     );
   }
 
-  if (SPRITE_MASCOTS.has(mascotType) && !spriteFailed) {
-    return <SpriteAvatar mascotType={mascotType} {...props} onError={() => setSpriteFailed(true)} />;
-  }
-
-  return (
-    <Suspense fallback={<div style={{ width: props.size || 64, height: props.size || 64 }} />}>
-      {mascotType === 'capybara' ? (
-        <CapybaraAvatar {...props} />
-      ) : mascotType === 'goat' ? (
-        <GoatAvatar {...props} />
-      ) : (
-        <ZodiacAvatar species={mascotType} {...props} />
-      )}
-    </Suspense>
-  );
+  return <PuppetAvatar mascotType={mascotType} {...props} />;
 };
