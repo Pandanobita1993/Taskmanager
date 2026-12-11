@@ -7,7 +7,7 @@ import {
   type MascotType,
   type MascotVariant,
 } from '../../lib/mascot';
-import { PuppetAvatar } from './PuppetAvatar';
+import { RigbyAvatar } from './RigbyAvatar';
 
 const EggAvatar = lazy(() => import('./EggAvatar').then(m => ({ default: m.EggAvatar })));
 
@@ -41,5 +41,5 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
     );
   }
 
-  return <PuppetAvatar mascotType={mascotType} {...props} />;
+  return <RigbyAvatar mascotType={mascotType} {...props} />;
 };
