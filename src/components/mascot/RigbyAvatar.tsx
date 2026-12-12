@@ -95,6 +95,7 @@ interface RigbyAvatarProps {
   className?: string;
   withBadgeBg?: boolean;
   isPetting?: boolean;
+  hideDesk?: boolean;
 }
 
 /**
@@ -112,6 +113,7 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
   className = '',
   withBadgeBg = false,
   isPetting = false,
+  hideDesk = false,
 }) => {
   const isFeminine = variant === 'feminine';
   const isCelebrating = expression === 'celebrating' || isPetting;
@@ -269,7 +271,7 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
         );
       } else if (isBird) {
         const urls = {
-          rig: `${base}mascot/puppet/rigs/office_${outfitKey}.json`,
+          rig: `${base}mascot/puppet/rigs/office_bird_${outfitKey}.json`,
           desk: `${base}mascot/puppet/outfits/desk_front.webp`,
           chair: `${base}mascot/puppet/outfits/desk_chair.webp`,
           torso: `${base}mascot/puppet/outfits/${outfitKey}_torso.webp`,
@@ -302,7 +304,7 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
         ]);
         if (cancelled) return;
 
-        sk = readSkeletonJson(rigJson, `office_${outfitKey}`).skeleton;
+        sk = readSkeletonJson(rigJson, `office_bird_${outfitKey}`).skeleton;
         texEntries.push(
           ['desk_front', urls.desk, deskFrontImg],
           ['desk_chair', urls.chair, deskChairImg],
@@ -315,7 +317,7 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
         );
       } else {
         const urls = {
-          rig: `${base}mascot/puppet/rigs/office_${outfitKey}.json`,
+          rig: `${base}mascot/puppet/rigs/office_bird_${outfitKey}.json`,
           desk: `${base}mascot/puppet/outfits/desk_front.webp`,
           chair: `${base}mascot/puppet/outfits/desk_chair.webp`,
           torso: `${base}mascot/puppet/outfits/${outfitKey}_torso.webp`,
@@ -363,7 +365,7 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
         ]);
         if (cancelled) return;
 
-        sk = readSkeletonJson(rigJson, `office_${outfitKey}`).skeleton;
+        sk = readSkeletonJson(rigJson, `office_bird_${outfitKey}`).skeleton;
         texEntries.push(
           ['desk_front', urls.desk, deskFrontImg],
           ['desk_chair', urls.chair, deskChairImg],
@@ -392,6 +394,8 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
 
       const slotIdx = (name: string) => sk.slots.findIndex((s: { name: string }) => s.name === name);
       const headSlotIdx = slotIdx('head');
+      const deskSlotIdx = slotIdx('desk_front');
+      const chairSlotIdx = slotIdx('desk_chair');
       const poseArmLSlotIdx = slotIdx('pose_arm_l');
       const poseArmRSlotIdx = slotIdx('pose_arm_r');
       const snakeTailSlotIdx = slotIdx('snake_tail');
@@ -438,7 +442,13 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
               pose.attachment[snakeTailSlotIdx] = 'coffee';
             }
           } else if (isBird && poseArmLSlotIdx >= 0 && poseArmRSlotIdx >= 0) {
-            if (anim === 'working' || anim === 'sleeping' || anim === 'wave' || anim === 'celebrating' || anim === 'alert') {
+            if (anim === 'celebrating' || anim === 'alert') {
+              pose.attachment[poseArmLSlotIdx] = 'wing_flap';
+              pose.attachment[poseArmRSlotIdx] = 'wing_flap';
+            } else if (anim === 'wave') {
+              pose.attachment[poseArmLSlotIdx] = 'type_down';
+              pose.attachment[poseArmRSlotIdx] = 'wing_flap';
+            } else if (anim === 'working' || anim === 'sleeping') {
               pose.attachment[poseArmLSlotIdx] = 'type_down';
               pose.attachment[poseArmRSlotIdx] = 'type_down';
             } else {
@@ -452,17 +462,19 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
             } else if (anim === 'celebrating' || anim === 'alert') {
               pose.attachment[poseArmLSlotIdx] = 'cheer';
               pose.attachment[poseArmRSlotIdx] = 'cheer';
-            } else if (anim === 'working') {
+            } else if (anim === 'working' || anim === 'sleeping') {
               pose.attachment[poseArmLSlotIdx] = 'type_down';
               pose.attachment[poseArmRSlotIdx] = 'type_down';
-            } else if (anim === 'sleeping') {
-              pose.attachment[poseArmLSlotIdx] = 'work';
-              pose.attachment[poseArmRSlotIdx] = 'work';
             } else {
-              // idle / relaxed / coffee / chill: sipping iced coffee / boba at the desk!
-              pose.attachment[poseArmLSlotIdx] = 'work';
+              // idle / relaxed / coffee / chill: resting left paw calmly on desk + sipping iced boba!
+              pose.attachment[poseArmLSlotIdx] = 'type_down';
               pose.attachment[poseArmRSlotIdx] = 'coffee';
             }
+          }
+
+          if (hideDesk) {
+            if (deskSlotIdx >= 0) pose.attachment[deskSlotIdx] = null;
+            if (chairSlotIdx >= 0) pose.attachment[chairSlotIdx] = null;
           }
 
           if (headSlotIdx >= 0) {
@@ -510,7 +522,7 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
       cancelled = true;
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [base, isBird, isSnake, mascotType, outfitKey, headKey, size, webglFailed]);
+  }, [base, hideDesk, isBird, isSnake, mascotType, outfitKey, headKey, size, webglFailed]);
 
   if (webglFailed) {
     return (

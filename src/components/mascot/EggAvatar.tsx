@@ -228,16 +228,17 @@ export const EggAvatar: React.FC<EggAvatarProps> = ({
       {/* Hatching Sequence: Cracked Bottom Cup + Emerging Celebrating Mascot + Popping Top Cap */}
       {showSplitShell && (
         <>
-          {/* Emerging Hatched Mascot */}
+          {/* Emerging Hatched Mascot (hideDesk hides desk/chair so only baby mascot pops out of eggshell) */}
           <div
             className="absolute inset-x-0 flex items-center justify-center pointer-events-none animate-egg-emerge"
-            style={{ bottom: '18%', zIndex: 3 }}
+            style={{ bottom: '16%', zIndex: 3 }}
           >
             <RigbyAvatar
               mascotType={hatchedMascotType}
               variant={hatchedVariant}
               expression="celebrating"
-              size={Math.round(size * 0.78)}
+              hideDesk={true}
+              size={Math.round(size * 0.86)}
             />
           </div>
 
