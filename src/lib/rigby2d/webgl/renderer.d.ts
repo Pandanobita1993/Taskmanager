@@ -1,5 +1,9 @@
 export class WebGLRenderer {
   constructor(gl: WebGLRenderingContext | WebGL2RenderingContext);
+  createTexture(
+    image: HTMLImageElement | ImageBitmap,
+    options?: { pma?: boolean; linear?: boolean; mipmaps?: boolean }
+  ): unknown;
   imageTextures(
     images: Map<string, HTMLImageElement | ImageBitmap> | Record<string, HTMLImageElement | ImageBitmap>,
     options?: { pma?: boolean; linear?: boolean; mipmaps?: boolean }

@@ -1,163 +1,331 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import type { MascotType, MascotVariant } from '../../lib/mascot';
+import { RigbyAvatar } from './RigbyAvatar';
 
 interface EggAvatarProps {
   streakDays?: number;
   targetDays?: number;
   size?: number;
   className?: string;
+  isHatching?: boolean;
+  hatchedMascotType?: MascotType;
+  hatchedVariant?: MascotVariant;
+  onHatchComplete?: () => void;
 }
 
+type HatchPhase = 'idle' | 'rattling' | 'popping' | 'revealed';
+
+const CONFETTI_PARTICLES = [
+  { tx: '-34px', ty: '-36px', color: '#FACC15', delay: '0s', char: '★' },
+  { tx: '34px', ty: '-38px', color: '#F472B6', delay: '0.04s', char: '✦' },
+  { tx: '-24px', ty: '-48px', color: '#38BDF8', delay: '0.08s', char: '✧' },
+  { tx: '24px', ty: '-46px', color: '#4ADE80', delay: '0.06s', char: '★' },
+  { tx: '-40px', ty: '-14px', color: '#FB923C', delay: '0.10s', char: '✦' },
+  { tx: '40px', ty: '-16px', color: '#A78BFA', delay: '0.09s', char: '✧' },
+];
+
+const SHELL_SHARDS = [
+  { tx: '-28px', ty: '-26px', rot: '-75deg', delay: '0.02s' },
+  { tx: '26px', ty: '-30px', rot: '82deg', delay: '0.04s' },
+  { tx: '-16px', ty: '-38px', rot: '-110deg', delay: '0.06s' },
+  { tx: '18px', ty: '-24px', rot: '95deg', delay: '0.05s' },
+];
+
 /**
- * Phiên bản Ấp Trứng (5 ngày điểm danh đúng/sớm giờ liên tục).
- * Hiển thị quả trứng bí ẩn trong ổ rơm với vết nứt & ánh sáng tăng dần theo từng ngày.
+ * Phiên bản Ấp Trứng (5 ngày điểm danh đúng/sớm giờ liên tục):
+ * - Giai đoạn 0–1: Trứng rung lắc nhẹ sống động trong ổ rơm.
+ * - Giai đoạn 2–3: Nứt vỏ tăng dần + lắc mạnh hơn, ánh sáng vàng hé mở từ vết nứt.
+ * - Giai đoạn 4: Rung bần bật sắp nở với quầng sáng rực.
+ * - isHatching = true: Chạy chuỗi Rung mạnh -> Bung nắp vỏ + vỡ vụn + pháo hoa -> Linh vật nhảy vọt ra ăn mừng!
  */
 export const EggAvatar: React.FC<EggAvatarProps> = ({
   streakDays = 0,
   targetDays = 5,
-  size = 76,
+  size = 88,
   className = '',
+  isHatching = false,
+  hatchedMascotType = 'capybara',
+  hatchedVariant = 'default',
+  onHatchComplete,
 }) => {
   const progress = Math.max(0, Math.min(streakDays, targetDays));
-  const animClass =
-    progress >= 4
-      ? 'animate-capy-celebrate'
-      : progress >= 2
-      ? 'animate-capy-chill'
-      : 'animate-capy-breathe';
+  const [hatchPhase, setHatchPhase] = useState<HatchPhase>('idle');
+  const base = import.meta.env.BASE_URL || '/';
+
+  useEffect(() => {
+    if (!isHatching) {
+      setHatchPhase('idle');
+      return undefined;
+    }
+
+    setHatchPhase('rattling');
+    const t1 = window.setTimeout(() => setHatchPhase('popping'), 850);
+    const t2 = window.setTimeout(() => {
+      setHatchPhase('revealed');
+      onHatchComplete?.();
+    }, 1500);
+
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [isHatching, onHatchComplete]);
+
+  const effectiveStage = hatchPhase === 'rattling' ? Math.max(4, progress) : progress;
+
+  const eggAnimClass =
+    hatchPhase === 'rattling' || effectiveStage >= 4
+      ? 'animate-egg-rattle'
+      : effectiveStage >= 2
+      ? 'animate-egg-wobble-crack'
+      : 'animate-egg-wobble-gentle';
+
+  const showWholeEgg = hatchPhase === 'idle' || hatchPhase === 'rattling';
+  const showSplitShell = hatchPhase === 'popping' || hatchPhase === 'revealed';
+
+  const lightLock: React.CSSProperties = {
+    colorScheme: 'only light',
+    forcedColorAdjust: 'none',
+    filter: 'none',
+  };
 
   return (
     <div
-      className={`relative inline-flex items-center justify-center select-none ${animClass} ${className}`}
-      style={{ width: size, height: size }}
+      className={`relative inline-flex items-center justify-center select-none ${className}`}
+      style={{ width: size, height: size, ...lightLock }}
+      data-darkreader-ignore=""
+      aria-label={
+        showSplitShell
+          ? `Trứng đã nở ra linh vật ${hatchedMascotType}`
+          : `Trứng bí ẩn đang ấp (${progress}/${targetDays})`
+      }
     >
-      <svg viewBox="0 0 120 120" className="w-full h-full drop-shadow-sm overflow-visible">
-        <defs>
-          <radialGradient id="eggWarmGlow" cx="50%" cy="48%" r="46%">
-            <stop offset="0%" stopColor="#FDE68A" stopOpacity={0.25 + progress * 0.14} />
-            <stop offset="100%" stopColor="#FDE68A" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id="eggShellGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#FFFDF9" />
-            <stop offset="65%" stopColor="#FEF3C7" />
-            <stop offset="100%" stopColor="#FDE68A" />
-          </linearGradient>
-        </defs>
-
-        {/* Warm aura */}
-        <circle cx="60" cy="58" r="48" fill="url(#eggWarmGlow)" />
-
-        {/* Back straw nest */}
-        <ellipse cx="60" cy="93" rx="38" ry="13" fill="#B45309" stroke="#3E2723" strokeWidth="3.2" />
-        <ellipse cx="60" cy="91" rx="32" ry="9" fill="#92400E" />
-
-        {/* Mystery Egg body */}
-        <path
-          d="M60 16 C40 16, 28 45, 28 69 C28 87, 42 96, 60 96 C78 96, 92 87, 92 69 C92 45, 80 16, 60 16 Z"
-          fill="url(#eggShellGrad)"
-          stroke="#3E2723"
-          strokeWidth="3.6"
-          strokeLinejoin="round"
+      {/* Warm Radial Aura (intensifies as egg gets closer to hatching) */}
+      {(effectiveStage >= 1 || hatchPhase !== 'idle') && (
+        <div
+          className={`absolute inset-1 rounded-full pointer-events-none ${
+            effectiveStage >= 3 || hatchPhase === 'rattling' ? 'animate-egg-glow' : ''
+          }`}
+          style={{
+            background: `radial-gradient(circle, rgba(253, 224, 71, ${
+              hatchPhase === 'popping' ? 0.85 : Math.min(0.65, 0.16 + effectiveStage * 0.12)
+            }) 0%, rgba(253, 224, 71, 0) 72%)`,
+            zIndex: 0,
+          }}
         />
+      )}
 
-        {/* Cute pastel spots */}
-        <circle cx="44" cy="44" r="5.5" fill="#FDBA74" fillOpacity="0.65" />
-        <circle cx="76" cy="56" r="6.5" fill="#F9A8D4" fillOpacity="0.55" />
-        <circle cx="46" cy="74" r="4.5" fill="#A5F3FC" fillOpacity="0.7" />
-        <circle cx="71" cy="36" r="3.8" fill="#FDBA74" fillOpacity="0.6" />
-
-        {/* Gloss highlight */}
-        <path
-          d="M44 28 C38 35, 35 46, 35 55"
-          fill="none"
-          stroke="#FFFFFF"
-          strokeWidth="3.8"
-          strokeLinecap="round"
-          strokeOpacity="0.85"
+      {/* Golden Hatch Light Flash */}
+      {hatchPhase === 'popping' && (
+        <div
+          className="absolute inset-0 rounded-full pointer-events-none animate-egg-flash"
+          style={{
+            background: 'radial-gradient(circle, #FFFFFF 0%, #FDE047 45%, rgba(250, 204, 21, 0) 75%)',
+            zIndex: 7,
+          }}
         />
+      )}
 
-        {/* Progressive cracks as streakDays increases */}
-        {progress >= 1 && (
-          <path
-            d="M58 44 L53 51 L59 56"
-            fill="none"
-            stroke="#3E2723"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+      {/* Cozy Woven Straw Nest Base */}
+      <img
+        src={`${base}mascot/egg/egg_nest.webp`}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+        className="absolute pointer-events-none select-none object-contain"
+        style={{
+          bottom: '4%',
+          left: '11%',
+          width: '78%',
+          height: 'auto',
+          zIndex: 1,
+          ...lightLock,
+        }}
+      />
+
+      {/* Stage 0–4 Whole Speckled Egg + Progressive Vector Cracks */}
+      {showWholeEgg && (
+        <div
+          className={`relative pointer-events-none ${eggAnimClass}`}
+          style={{
+            width: '62%',
+            height: '76%',
+            marginBottom: '12%',
+            zIndex: 2,
+          }}
+        >
+          <img
+            src={`${base}mascot/egg/egg_whole.webp`}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            className="w-full h-full object-contain block select-none"
+            style={lightLock}
           />
-        )}
-        {progress >= 2 && (
-          <path
-            d="M59 56 L54 63 L62 68"
-            fill="none"
-            stroke="#3E2723"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        )}
-        {progress >= 3 && (
-          <path
-            d="M62 68 L70 63 L75 70 M53 51 L45 49"
-            fill="none"
-            stroke="#3E2723"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        )}
-        {progress >= 4 && (
-          <>
-            {/* Glowing crack light peeking through before hatch! */}
-            <path
-              d="M45 49 L53 51 L59 56 L54 63 L62 68 L70 63 L75 70"
-              fill="none"
-              stroke="#FACC15"
-              strokeWidth="4.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeOpacity="0.65"
+
+          {/* Progressive #3B2318 cracks + golden inner light peeking out */}
+          {effectiveStage >= 1 && (
+            <svg
+              viewBox="0 0 100 120"
+              className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
+            >
+              {effectiveStage >= 3 && (
+                <path
+                  d="M24 54 L39 58 L48 64 L41 74 L54 81 L67 74 L77 83"
+                  fill="none"
+                  stroke="#FACC15"
+                  strokeWidth={effectiveStage >= 4 ? '6.5' : '4.2'}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeOpacity={effectiveStage >= 4 ? '0.88' : '0.55'}
+                />
+              )}
+              {effectiveStage >= 1 && (
+                <path
+                  d="M50 48 L43 56 L50 63"
+                  fill="none"
+                  stroke="#3B2318"
+                  strokeWidth="3.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              )}
+              {effectiveStage >= 2 && (
+                <path
+                  d="M50 63 L41 74 L54 81"
+                  fill="none"
+                  stroke="#3B2318"
+                  strokeWidth="3.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              )}
+              {effectiveStage >= 3 && (
+                <path
+                  d="M54 81 L67 74 L77 83 M43 56 L24 54"
+                  fill="none"
+                  stroke="#3B2318"
+                  strokeWidth="3.1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              )}
+              {effectiveStage >= 4 && (
+                <path
+                  d="M48 64 L57 52 L65 56 M41 74 L30 82"
+                  fill="none"
+                  stroke="#3B2318"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              )}
+            </svg>
+          )}
+        </div>
+      )}
+
+      {/* Hatching Sequence: Cracked Bottom Cup + Emerging Celebrating Mascot + Popping Top Cap */}
+      {showSplitShell && (
+        <>
+          {/* Emerging Hatched Mascot */}
+          <div
+            className="absolute inset-x-0 flex items-center justify-center pointer-events-none animate-egg-emerge"
+            style={{ bottom: '18%', zIndex: 3 }}
+          >
+            <RigbyAvatar
+              mascotType={hatchedMascotType}
+              variant={hatchedVariant}
+              expression="celebrating"
+              size={Math.round(size * 0.78)}
             />
-            <path
-              d="M45 49 L53 51 L59 56 L54 63 L62 68 L70 63 L75 70"
-              fill="none"
-              stroke="#3E2723"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+          </div>
+
+          {/* Broken Bottom Eggshell Cup sitting cleanly in front of lower nest */}
+          <img
+            src={`${base}mascot/egg/egg_shell_bottom.webp`}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            className="absolute pointer-events-none select-none object-contain"
+            style={{
+              bottom: '12%',
+              left: '21%',
+              width: '58%',
+              height: 'auto',
+              zIndex: 4,
+              ...lightLock,
+            }}
+          />
+
+          {/* Popping Top Eggshell Cap */}
+          {hatchPhase === 'popping' && (
+            <img
+              src={`${base}mascot/egg/egg_shell_top.webp`}
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              className="absolute pointer-events-none select-none object-contain animate-egg-cap-pop"
+              style={{
+                top: '4%',
+                left: '21%',
+                width: '58%',
+                height: 'auto',
+                zIndex: 6,
+                ...lightLock,
+              }}
             />
-          </>
-        )}
+          )}
 
-        {/* Front woven straw rim */}
-        <path
-          d="M23 93 Q60 107 97 93 C95 104, 79 110, 60 110 C41 110, 25 104, 23 93 Z"
-          fill="#D97706"
-          stroke="#3E2723"
-          strokeWidth="3.2"
-          strokeLinejoin="round"
-        />
-        <path d="M34 99 Q46 104 56 101" fill="none" stroke="#FEF3C7" strokeWidth="2.2" strokeLinecap="round" />
-        <path d="M65 102 Q76 105 86 98" fill="none" stroke="#FEF3C7" strokeWidth="2.2" strokeLinecap="round" />
+          {/* Flying Shell Shards & Pastel Confetti Stars */}
+          {hatchPhase === 'popping' && (
+            <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 8 }}>
+              {SHELL_SHARDS.map((s, idx) => (
+                <span
+                  key={`shard-${idx}`}
+                  className="absolute left-1/2 top-1/2 block w-2 h-2 rounded-sm bg-[#FEF3C7] border border-[#3B2318] animate-egg-shard"
+                  style={
+                    {
+                      '--tx': s.tx,
+                      '--ty': s.ty,
+                      '--rot': s.rot,
+                      animationDelay: s.delay,
+                    } as React.CSSProperties
+                  }
+                />
+              ))}
+              {CONFETTI_PARTICLES.map((p, idx) => (
+                <span
+                  key={`conf-${idx}`}
+                  className="absolute left-1/2 top-1/2 text-xs font-black animate-egg-confetti"
+                  style={
+                    {
+                      color: p.color,
+                      textShadow: '0 1px 0 #3B2318',
+                      '--tx': p.tx,
+                      '--ty': p.ty,
+                      animationDelay: p.delay,
+                    } as React.CSSProperties
+                  }
+                >
+                  {p.char}
+                </span>
+              ))}
+            </div>
+          )}
+        </>
+      )}
 
-        {/* Sparkle stars */}
-        {progress >= 1 && (
-          <path
-            d="M95 24 L97 29 L102 31 L97 33 L95 38 L93 33 L88 31 L93 29 Z"
-            fill="#FACC15"
-            stroke="#3E2723"
-            strokeWidth="1.2"
-          />
-        )}
-        {progress >= 3 && (
-          <path
-            d="M22 30 L23.5 34 L27.5 35.5 L23.5 37 L22 41 L20.5 37 L16.5 35.5 L20.5 34 Z"
-            fill="#F472B6"
-            stroke="#3E2723"
-            strokeWidth="1.2"
-          />
-        )}
-      </svg>
+      {/* Incubation Ambient Sparkle Badge */}
+      {effectiveStage >= 2 && hatchPhase === 'idle' && (
+        <span
+          className="absolute top-1 right-2 text-xs animate-capy-float pointer-events-none"
+          style={{ zIndex: 5 }}
+          aria-hidden="true"
+        >
+          ✨
+        </span>
+      )}
     </div>
   );
 };

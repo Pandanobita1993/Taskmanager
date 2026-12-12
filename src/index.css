@@ -244,3 +244,110 @@ body {
 .puppet-arm-l-cheer { animation: puppet-arm-l-cheer 0.55s ease-in-out infinite; }
 .puppet-arm-l-work { animation: puppet-arm-l-work 0.65s ease-in-out infinite; }
 .puppet-jump { animation: puppet-jump 0.72s ease-in-out infinite; }
+
+/* === Egg Incubation: Wobble, Progressive Crack & Hatching Sequence === */
+@keyframes egg-wobble-gentle {
+  0%, 62%, 100% { transform: rotate(0deg) translateY(0px) scale(1, 1); }
+  70% { transform: rotate(-4deg) translateY(-1px) scale(1.01, 0.99); }
+  78% { transform: rotate(3.5deg) translateY(-1px) scale(0.99, 1.01); }
+  86% { transform: rotate(-2deg) translateY(0px); }
+  94% { transform: rotate(0deg); }
+}
+
+@keyframes egg-wobble-crack {
+  0%, 42%, 100% { transform: rotate(0deg) translateY(0px) scale(1, 1); }
+  48% { transform: rotate(-8deg) translateY(-3px) scale(0.98, 1.03); }
+  56% { transform: rotate(7.5deg) translateY(-4px) scale(0.99, 1.02); }
+  64% { transform: rotate(-5.5deg) translateY(-2px); }
+  72% { transform: rotate(4deg) translateY(0px) scale(1.03, 0.96); }
+  80% { transform: rotate(0deg) scale(1, 1); }
+}
+
+@keyframes egg-rattle-prehatch {
+  0%, 100% { transform: translate(0, 0) rotate(0deg) scale(1, 1); }
+  12% { transform: translate(-2.5px, -2px) rotate(-6deg) scale(1.02, 0.98); }
+  25% { transform: translate(2.5px, -4px) rotate(6.5deg) scale(0.98, 1.04); }
+  38% { transform: translate(-2px, -1px) rotate(-5.5deg) scale(1.02, 0.97); }
+  52% { transform: translate(2.5px, -5px) rotate(5.5deg) scale(0.97, 1.05); }
+  68% { transform: translate(-1.5px, -2px) rotate(-3.5deg); }
+  82% { transform: translate(1.5px, 0px) rotate(2.5deg) scale(1.03, 0.96); }
+}
+
+@keyframes egg-glow-pulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.96); }
+  50% { opacity: 0.95; transform: scale(1.1); }
+}
+
+@keyframes egg-cap-pop {
+  0% { transform: translate(0px, 0px) rotate(0deg) scale(1); opacity: 1; }
+  22% { transform: translate(6px, -26px) rotate(24deg) scale(1.04); opacity: 1; }
+  55% { transform: translate(22px, -42px) rotate(58deg) scale(0.96); opacity: 0.92; }
+  100% { transform: translate(34px, 14px) rotate(98deg) scale(0.75); opacity: 0; }
+}
+
+@keyframes egg-flash-burst {
+  0% { opacity: 0; transform: scale(0.3); }
+  25% { opacity: 0.98; transform: scale(1.25); }
+  100% { opacity: 0; transform: scale(1.85); }
+}
+
+@keyframes egg-shard-fly {
+  0% { opacity: 1; transform: translate(0px, 0px) rotate(0deg) scale(0.8); }
+  45% { opacity: 1; transform: translate(var(--tx, 20px), var(--ty, -26px)) rotate(var(--rot, 65deg)) scale(1.05); }
+  100% { opacity: 0; transform: translate(calc(var(--tx, 20px) * 1.45), calc(var(--ty, -26px) + 28px)) rotate(calc(var(--rot, 65deg) * 1.6)) scale(0.6); }
+}
+
+@keyframes egg-confetti-pop {
+  0% { opacity: 0; transform: translate(0px, 0px) scale(0.3) rotate(0deg); }
+  25% { opacity: 1; transform: translate(calc(var(--tx, 18px) * 0.6), calc(var(--ty, -24px) * 0.7)) scale(1.15) rotate(60deg); }
+  100% { opacity: 0; transform: translate(var(--tx, 18px), var(--ty, -24px)) scale(0.65) rotate(180deg); }
+}
+
+@keyframes egg-mascot-emerge {
+  0% { opacity: 0; transform: translateY(22px) scale(0.42); }
+  58% { opacity: 1; transform: translateY(-7px) scale(1.08); }
+  80% { opacity: 1; transform: translateY(2px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0px) scale(1); }
+}
+
+.animate-egg-wobble-gentle {
+  animation: egg-wobble-gentle 3.4s ease-in-out infinite;
+  transform-origin: 50% 82%;
+}
+
+.animate-egg-wobble-crack {
+  animation: egg-wobble-crack 2.2s ease-in-out infinite;
+  transform-origin: 50% 82%;
+}
+
+.animate-egg-rattle {
+  animation: egg-rattle-prehatch 0.58s ease-in-out infinite;
+  transform-origin: 50% 82%;
+}
+
+.animate-egg-glow {
+  animation: egg-glow-pulse 1.4s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.animate-egg-cap-pop {
+  animation: egg-cap-pop 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transform-origin: center;
+}
+
+.animate-egg-flash {
+  animation: egg-flash-burst 0.75s ease-out forwards;
+  transform-origin: center;
+}
+
+.animate-egg-shard {
+  animation: egg-shard-fly 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+.animate-egg-confetti {
+  animation: egg-confetti-pop 1.15s ease-out forwards;
+}
+
+.animate-egg-emerge {
+  animation: egg-mascot-emerge 0.68s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}

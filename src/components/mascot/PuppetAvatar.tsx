@@ -7,13 +7,7 @@ import type {
 } from '../../lib/mascot';
 import { MascotAccessoryLayer } from './MascotAccessoryLayer';
 
-/** Dedicated feminine head sprites (with baked eyelashes & pearl earrings) */
-const DEDICATED_FEMININE_HEADS: ReadonlySet<string> = new Set([
-  'tiger',
-  'capybara',
-  'buffalo',
-  'cat',
-]);
+// All 18 species now share unified style-matched heads.
 
 interface PuppetAvatarProps {
   mascotType: MascotType;
@@ -101,8 +95,8 @@ export const PuppetAvatar: React.FC<PuppetAvatarProps> = ({
 
   const eyesClosed = !hasEyeAccessory && (isSleeping || isCelebrating || isChill || blink);
   const base = import.meta.env.BASE_URL || '/';
-  const hasDedicatedHead = isFeminine && DEDICATED_FEMININE_HEADS.has(mascotType);
-  const headKey = hasDedicatedHead ? `${mascotType}_feminine` : mascotType;
+  const hasDedicatedHead = false;
+  const headKey = mascotType;
   const outfitKey = isFeminine ? 'female' : 'male';
 
   const rootAnim = isCelebrating ? 'puppet-jump' : '';

@@ -5,6 +5,7 @@ import type {
   MascotType,
   MascotVariant,
 } from '../../lib/mascot';
+import { imageLookup } from '../../lib/rigby2d/core/draw.js';
 import { readSkeletonJson } from '../../lib/rigby2d/core/interop.js';
 import { Pose } from '../../lib/rigby2d/core/pose.js';
 import { AnimationState } from '../../lib/rigby2d/core/state.js';
@@ -12,16 +13,50 @@ import { WebGLRenderer } from '../../lib/rigby2d/webgl/renderer.js';
 import { MascotAccessoryLayer } from './MascotAccessoryLayer';
 import { PuppetAvatar } from './PuppetAvatar';
 
-const DEDICATED_FEMININE_HEADS: ReadonlySet<string> = new Set([
-  'tiger',
-  'capybara',
-  'buffalo',
-  'cat',
-]);
-
-// Cache fetched rig JSONs so switching species/outfits is instant
+// Cache fetched rig JSONs & images globally
 const rigJsonCache = new Map<string, Promise<unknown>>();
 const imgCache = new Map<string, Promise<HTMLImageElement>>();
+
+// Single shared offscreen WebGL context so 18+ or 50+ avatars on one page NEVER hit Chrome's 16-WebGL-context limit!
+const SHARED_PX = 320;
+interface SharedWebGLContext {
+  canvas: HTMLCanvasElement;
+  gl: WebGLRenderingContext | WebGL2RenderingContext;
+  renderer: WebGLRenderer;
+  texCache: Map<string, unknown>;
+}
+let sharedWebGL: SharedWebGLContext | null | undefined = undefined;
+
+function getSharedWebGL(): SharedWebGLContext | null {
+  if (sharedWebGL !== undefined) return sharedWebGL;
+  try {
+    const offscreen = document.createElement('canvas');
+    offscreen.width = SHARED_PX;
+    offscreen.height = SHARED_PX;
+    const gl =
+      offscreen.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true }) ??
+      offscreen.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true });
+    if (!gl) {
+      sharedWebGL = null;
+      return null;
+    }
+    const renderer = new WebGLRenderer(gl);
+    sharedWebGL = { canvas: offscreen, gl, renderer, texCache: new Map() };
+    return sharedWebGL;
+  } catch {
+    sharedWebGL = null;
+    return null;
+  }
+}
+
+function getCachedTexture(shared: SharedWebGLContext, url: string, img: HTMLImageElement): unknown {
+  let tex = shared.texCache.get(url);
+  if (!tex) {
+    tex = shared.renderer.createTexture(img, { linear: true, mipmaps: false, pma: false });
+    shared.texCache.set(url, tex);
+  }
+  return tex;
+}
 
 function fetchRigJson(url: string): Promise<unknown> {
   let p = rigJsonCache.get(url);
@@ -87,8 +122,9 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
   const isCoffee = expression === 'coffee' && !isPetting;
 
   const hasEyeAccessory = accessory === 'sunglasses' || accessory === 'nerd_glasses';
-  const hasDedicatedHead = isFeminine && DEDICATED_FEMININE_HEADS.has(mascotType);
-  const headKey = hasDedicatedHead ? `${mascotType}_feminine` : mascotType;
+  const isSnake = mascotType === 'snake';
+  const isBird = mascotType === 'rooster' || mascotType === 'penguin';
+  const headKey = mascotType;
   const outfitKey = isFeminine ? 'female' : 'male';
   const base = import.meta.env.BASE_URL || '/';
 
@@ -172,79 +208,193 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
 
     let cancelled = false;
     let rafId = 0;
-    let cleanupRenderer: (() => void) | null = null;
 
     const init = async () => {
-      const gl =
-        canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true }) ??
-        canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true });
-      if (!gl) {
+      const shared = getSharedWebGL();
+      const ctx2d = canvas.getContext('2d');
+      if (!shared || !ctx2d) {
         setWebglFailed(true);
         return;
       }
 
-      const [
-        rigJson,
-        deskFrontImg,
-        deskChairImg,
-        torsoImg,
-        armCoffeeRImg,
-        armWaveRImg,
-        armCheerRImg,
-        armCheerLImg,
-        armWorkLImg,
-        armWorkRImg,
-        armTypeDownLImg,
-        armTypeDownRImg,
-        headOpenImg,
-        headClosedImg,
-      ] = await Promise.all([
-        fetchRigJson(`${base}mascot/puppet/rigs/office_${outfitKey}.json`),
-        loadImage(`${base}mascot/puppet/outfits/desk_front.webp`),
-        loadImage(`${base}mascot/puppet/outfits/desk_chair.webp`),
-        loadImage(`${base}mascot/puppet/outfits/${outfitKey}_torso.webp`),
-        loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_coffee_r.webp`),
-        loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_wave_r.webp`),
-        loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_cheer_r.webp`),
-        loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_cheer_l.webp`),
-        loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_work_l.webp`),
-        loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_work_r.webp`),
-        loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_type_down_l.webp`),
-        loadImage(`${base}mascot/puppet/outfits/${outfitKey}_arm_type_down_r.webp`),
-        loadImage(`${base}mascot/puppet/heads/${headKey}_open.webp`),
-        loadImage(`${base}mascot/puppet/heads/${headKey}_closed.webp`),
-      ]);
-      if (cancelled) return;
+      const { gl, renderer } = shared;
+      let sk: any;
+      const texEntries: Array<[string, string, HTMLImageElement]> = [];
 
-      const sk = readSkeletonJson(rigJson, `office_${outfitKey}`).skeleton;
+      if (isSnake) {
+        const urls = {
+          rig: `${base}mascot/puppet/rigs/office_snake_${outfitKey}.json`,
+          desk: `${base}mascot/puppet/outfits/desk_front.webp`,
+          chair: `${base}mascot/puppet/outfits/desk_chair.webp`,
+          torso: `${base}mascot/puppet/outfits/snake_torso_${outfitKey}.webp`,
+          tailType: `${base}mascot/puppet/outfits/snake_tail_type.webp`,
+          tailWave: `${base}mascot/puppet/outfits/snake_tail_wave.webp`,
+          tailCoffee: `${base}mascot/puppet/outfits/snake_tail_coffee.webp`,
+          headOpen: `${base}mascot/puppet/heads/${headKey}_open.webp`,
+          headClosed: `${base}mascot/puppet/heads/${headKey}_closed.webp`,
+        };
+        const [
+          rigJson,
+          deskFrontImg,
+          deskChairImg,
+          snakeTorsoImg,
+          tailTypeImg,
+          tailWaveImg,
+          tailCoffeeImg,
+          headOpenImg,
+          headClosedImg,
+        ] = await Promise.all([
+          fetchRigJson(urls.rig),
+          loadImage(urls.desk),
+          loadImage(urls.chair),
+          loadImage(urls.torso),
+          loadImage(urls.tailType),
+          loadImage(urls.tailWave),
+          loadImage(urls.tailCoffee),
+          loadImage(urls.headOpen),
+          loadImage(urls.headClosed),
+        ]);
+        if (cancelled) return;
+
+        sk = readSkeletonJson(rigJson, `office_snake_${outfitKey}`).skeleton;
+        texEntries.push(
+          ['desk_front', urls.desk, deskFrontImg],
+          ['desk_chair', urls.chair, deskChairImg],
+          [`snake_torso_${outfitKey}`, urls.torso, snakeTorsoImg],
+          ['snake_tail_type', urls.tailType, tailTypeImg],
+          ['snake_tail_wave', urls.tailWave, tailWaveImg],
+          ['snake_tail_coffee', urls.tailCoffee, tailCoffeeImg],
+          ['head_open', urls.headOpen, headOpenImg],
+          ['head_closed', urls.headClosed, headClosedImg]
+        );
+      } else if (isBird) {
+        const urls = {
+          rig: `${base}mascot/puppet/rigs/office_${outfitKey}.json`,
+          desk: `${base}mascot/puppet/outfits/desk_front.webp`,
+          chair: `${base}mascot/puppet/outfits/desk_chair.webp`,
+          torso: `${base}mascot/puppet/outfits/${outfitKey}_torso.webp`,
+          wingL: `${base}mascot/puppet/outfits/${mascotType}_wing_type_l.webp`,
+          wingR: `${base}mascot/puppet/outfits/${mascotType}_wing_type_r.webp`,
+          wingCoffee: `${base}mascot/puppet/outfits/${mascotType}_wing_coffee_r.webp`,
+          headOpen: `${base}mascot/puppet/heads/${headKey}_open.webp`,
+          headClosed: `${base}mascot/puppet/heads/${headKey}_closed.webp`,
+        };
+        const [
+          rigJson,
+          deskFrontImg,
+          deskChairImg,
+          torsoImg,
+          wingTypeLImg,
+          wingTypeRImg,
+          wingCoffeeRImg,
+          headOpenImg,
+          headClosedImg,
+        ] = await Promise.all([
+          fetchRigJson(urls.rig),
+          loadImage(urls.desk),
+          loadImage(urls.chair),
+          loadImage(urls.torso),
+          loadImage(urls.wingL),
+          loadImage(urls.wingR),
+          loadImage(urls.wingCoffee),
+          loadImage(urls.headOpen),
+          loadImage(urls.headClosed),
+        ]);
+        if (cancelled) return;
+
+        sk = readSkeletonJson(rigJson, `office_${outfitKey}`).skeleton;
+        texEntries.push(
+          ['desk_front', urls.desk, deskFrontImg],
+          ['desk_chair', urls.chair, deskChairImg],
+          [`${outfitKey}_torso`, urls.torso, torsoImg],
+          [`${outfitKey}_arm_type_down_l`, urls.wingL, wingTypeLImg],
+          [`${outfitKey}_arm_type_down_r`, urls.wingR, wingTypeRImg],
+          [`${outfitKey}_arm_coffee_r`, urls.wingCoffee, wingCoffeeRImg],
+          ['head_open', urls.headOpen, headOpenImg],
+          ['head_closed', urls.headClosed, headClosedImg]
+        );
+      } else {
+        const urls = {
+          rig: `${base}mascot/puppet/rigs/office_${outfitKey}.json`,
+          desk: `${base}mascot/puppet/outfits/desk_front.webp`,
+          chair: `${base}mascot/puppet/outfits/desk_chair.webp`,
+          torso: `${base}mascot/puppet/outfits/${outfitKey}_torso.webp`,
+          coffeeR: `${base}mascot/puppet/outfits/${outfitKey}_arm_coffee_r.webp`,
+          waveR: `${base}mascot/puppet/outfits/${outfitKey}_arm_wave_r.webp`,
+          cheerR: `${base}mascot/puppet/outfits/${outfitKey}_arm_cheer_r.webp`,
+          cheerL: `${base}mascot/puppet/outfits/${outfitKey}_arm_cheer_l.webp`,
+          workL: `${base}mascot/puppet/outfits/${outfitKey}_arm_work_l.webp`,
+          workR: `${base}mascot/puppet/outfits/${outfitKey}_arm_work_r.webp`,
+          typeL: `${base}mascot/puppet/outfits/${outfitKey}_arm_type_down_l.webp`,
+          typeR: `${base}mascot/puppet/outfits/${outfitKey}_arm_type_down_r.webp`,
+          headOpen: `${base}mascot/puppet/heads/${headKey}_open.webp`,
+          headClosed: `${base}mascot/puppet/heads/${headKey}_closed.webp`,
+        };
+        const [
+          rigJson,
+          deskFrontImg,
+          deskChairImg,
+          torsoImg,
+          armCoffeeRImg,
+          armWaveRImg,
+          armCheerRImg,
+          armCheerLImg,
+          armWorkLImg,
+          armWorkRImg,
+          armTypeDownLImg,
+          armTypeDownRImg,
+          headOpenImg,
+          headClosedImg,
+        ] = await Promise.all([
+          fetchRigJson(urls.rig),
+          loadImage(urls.desk),
+          loadImage(urls.chair),
+          loadImage(urls.torso),
+          loadImage(urls.coffeeR),
+          loadImage(urls.waveR),
+          loadImage(urls.cheerR),
+          loadImage(urls.cheerL),
+          loadImage(urls.workL),
+          loadImage(urls.workR),
+          loadImage(urls.typeL),
+          loadImage(urls.typeR),
+          loadImage(urls.headOpen),
+          loadImage(urls.headClosed),
+        ]);
+        if (cancelled) return;
+
+        sk = readSkeletonJson(rigJson, `office_${outfitKey}`).skeleton;
+        texEntries.push(
+          ['desk_front', urls.desk, deskFrontImg],
+          ['desk_chair', urls.chair, deskChairImg],
+          [`${outfitKey}_torso`, urls.torso, torsoImg],
+          [`${outfitKey}_arm_coffee_r`, urls.coffeeR, armCoffeeRImg],
+          [`${outfitKey}_arm_wave_r`, urls.waveR, armWaveRImg],
+          [`${outfitKey}_arm_cheer_r`, urls.cheerR, armCheerRImg],
+          [`${outfitKey}_arm_cheer_l`, urls.cheerL, armCheerLImg],
+          [`${outfitKey}_arm_work_l`, urls.workL, armWorkLImg],
+          [`${outfitKey}_arm_work_r`, urls.workR, armWorkRImg],
+          [`${outfitKey}_arm_type_down_l`, urls.typeL, armTypeDownLImg],
+          [`${outfitKey}_arm_type_down_r`, urls.typeR, armTypeDownRImg],
+          ['head_open', urls.headOpen, headOpenImg],
+          ['head_closed', urls.headClosed, headClosedImg]
+        );
+      }
+
+      const texMap = new Map<string, unknown>();
+      for (const [slotKey, url, img] of texEntries) {
+        texMap.set(slotKey, getCachedTexture(shared, url, img));
+      }
+      const textures = imageLookup(texMap);
+
       const pose = new Pose(sk);
       const state = new AnimationState();
-      const renderer = new WebGLRenderer(gl);
-      cleanupRenderer = () => renderer.dispose();
-
-      const textures = renderer.imageTextures(
-        new Map<string, HTMLImageElement>([
-          ['desk_front', deskFrontImg],
-          ['desk_chair', deskChairImg],
-          [`${outfitKey}_torso`, torsoImg],
-          [`${outfitKey}_arm_coffee_r`, armCoffeeRImg],
-          [`${outfitKey}_arm_wave_r`, armWaveRImg],
-          [`${outfitKey}_arm_cheer_r`, armCheerRImg],
-          [`${outfitKey}_arm_cheer_l`, armCheerLImg],
-          [`${outfitKey}_arm_work_l`, armWorkLImg],
-          [`${outfitKey}_arm_work_r`, armWorkRImg],
-          [`${outfitKey}_arm_type_down_l`, armTypeDownLImg],
-          [`${outfitKey}_arm_type_down_r`, armTypeDownRImg],
-          ['head_open', headOpenImg],
-          ['head_closed', headClosedImg],
-        ]),
-        { linear: true, mipmaps: false, pma: false }
-      );
 
       const slotIdx = (name: string) => sk.slots.findIndex((s: { name: string }) => s.name === name);
       const headSlotIdx = slotIdx('head');
       const poseArmLSlotIdx = slotIdx('pose_arm_l');
       const poseArmRSlotIdx = slotIdx('pose_arm_r');
+      const snakeTailSlotIdx = slotIdx('snake_tail');
       const headBoneIdx = sk.bones.findIndex((b: { name: string }) => b.name === 'head');
       const setupHeadWorld = (() => {
         pose.setToSetup(sk);
@@ -277,9 +427,25 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
           pose.reset(sk);
           state.apply(sk, pose);
 
-          // Swap seated desk-buddy arm poses cleanly per active animation!
+          // Swap species-aware limb attachments cleanly per active animation!
           const anim = currentAnimRef.current;
-          if (poseArmLSlotIdx >= 0 && poseArmRSlotIdx >= 0) {
+          if (isSnake && snakeTailSlotIdx >= 0) {
+            if (anim === 'working' || anim === 'sleeping') {
+              pose.attachment[snakeTailSlotIdx] = 'type';
+            } else if (anim === 'wave' || anim === 'celebrating' || anim === 'alert') {
+              pose.attachment[snakeTailSlotIdx] = 'wave';
+            } else {
+              pose.attachment[snakeTailSlotIdx] = 'coffee';
+            }
+          } else if (isBird && poseArmLSlotIdx >= 0 && poseArmRSlotIdx >= 0) {
+            if (anim === 'working' || anim === 'sleeping' || anim === 'wave' || anim === 'celebrating' || anim === 'alert') {
+              pose.attachment[poseArmLSlotIdx] = 'type_down';
+              pose.attachment[poseArmRSlotIdx] = 'type_down';
+            } else {
+              pose.attachment[poseArmLSlotIdx] = 'type_down';
+              pose.attachment[poseArmRSlotIdx] = 'coffee';
+            }
+          } else if (poseArmLSlotIdx >= 0 && poseArmRSlotIdx >= 0) {
             if (anim === 'wave') {
               pose.attachment[poseArmLSlotIdx] = 'work';
               pose.attachment[poseArmRSlotIdx] = 'wave';
@@ -304,16 +470,19 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
           }
           pose.updateWorld(sk);
 
-          gl.viewport(0, 0, pxSize, pxSize);
+          // Render onto the single shared offscreen WebGL canvas, then immediately blit onto this avatar's 2D canvas!
+          gl.viewport(0, 0, SHARED_PX, SHARED_PX);
           gl.clearColor(0, 0, 0, 0);
           gl.clear(gl.COLOR_BUFFER_BIT);
 
-          // Seated Desk-Buddy framing: fits full wooden desk + laptop + raised waving/cheering/coffee hands cleanly
           const worldSpan = 340;
-          const zoom = pxSize / worldSpan;
-          renderer.begin(pxSize, pxSize, { x: 0, y: 152, zoom });
+          const zoom = SHARED_PX / worldSpan;
+          renderer.begin(SHARED_PX, SHARED_PX, { x: 0, y: 152, zoom });
           renderer.drawSkeleton(sk, pose, textures);
           renderer.end();
+
+          ctx2d.clearRect(0, 0, pxSize, pxSize);
+          ctx2d.drawImage(shared.canvas, 0, 0, SHARED_PX, SHARED_PX, 0, 0, pxSize, pxSize);
 
           // Sync Head-Locked Accessory overlay to live Rigby2D head bone transform!
           if (accHeadRef.current && headBoneIdx >= 0) {
@@ -340,9 +509,8 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
     return () => {
       cancelled = true;
       if (rafId) window.cancelAnimationFrame(rafId);
-      cleanupRenderer?.();
     };
-  }, [base, outfitKey, headKey, size, webglFailed]);
+  }, [base, isBird, isSnake, mascotType, outfitKey, headKey, size, webglFailed]);
 
   if (webglFailed) {
     return (
@@ -406,7 +574,7 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
             mascotType="puppet_head"
             accessory={accessory}
             variant={variant}
-            hasDedicatedVariantSprite={hasDedicatedHead}
+            hasDedicatedVariantSprite={false}
           />
         </div>
       )}
