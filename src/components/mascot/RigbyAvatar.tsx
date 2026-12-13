@@ -19,6 +19,7 @@ const imgCache = new Map<string, Promise<HTMLImageElement>>();
 
 // Single shared offscreen WebGL context so 18+ or 50+ avatars on one page NEVER hit Chrome's 16-WebGL-context limit!
 const SHARED_PX = 320;
+const ASSET_VER = 'v3';
 interface SharedWebGLContext {
   canvas: HTMLCanvasElement;
   gl: WebGLRenderingContext | WebGL2RenderingContext;
@@ -225,15 +226,15 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
 
       if (isSnake) {
         const urls = {
-          rig: `${base}mascot/puppet/rigs/office_snake_${outfitKey}.json`,
-          desk: `${base}mascot/puppet/outfits/desk_front.webp`,
-          chair: `${base}mascot/puppet/outfits/desk_chair.webp`,
-          torso: `${base}mascot/puppet/outfits/snake_torso_${outfitKey}.webp`,
-          tailType: `${base}mascot/puppet/outfits/snake_tail_type.webp`,
-          tailWave: `${base}mascot/puppet/outfits/snake_tail_wave.webp`,
-          tailCoffee: `${base}mascot/puppet/outfits/snake_tail_coffee.webp`,
-          headOpen: `${base}mascot/puppet/heads/${headKey}_open.webp`,
-          headClosed: `${base}mascot/puppet/heads/${headKey}_closed.webp`,
+          rig: `${base}mascot/puppet/rigs/office_snake_${outfitKey}.json?v=${ASSET_VER}`,
+          desk: `${base}mascot/puppet/outfits/desk_front.webp?v=${ASSET_VER}`,
+          chair: `${base}mascot/puppet/outfits/desk_chair.webp?v=${ASSET_VER}`,
+          torso: `${base}mascot/puppet/outfits/snake_torso_${outfitKey}.webp?v=${ASSET_VER}`,
+          tailType: `${base}mascot/puppet/outfits/snake_tail_type.webp?v=${ASSET_VER}`,
+          tailWave: `${base}mascot/puppet/outfits/snake_tail_wave.webp?v=${ASSET_VER}`,
+          tailCoffee: `${base}mascot/puppet/outfits/snake_tail_coffee.webp?v=${ASSET_VER}`,
+          headOpen: `${base}mascot/puppet/heads/${headKey}_open.webp?v=${ASSET_VER}`,
+          headClosed: `${base}mascot/puppet/heads/${headKey}_closed.webp?v=${ASSET_VER}`,
         };
         const [
           rigJson,
@@ -271,15 +272,15 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
         );
       } else if (isBird) {
         const urls = {
-          rig: `${base}mascot/puppet/rigs/office_bird_${outfitKey}.json`,
-          desk: `${base}mascot/puppet/outfits/desk_front.webp`,
-          chair: `${base}mascot/puppet/outfits/desk_chair.webp`,
-          torso: `${base}mascot/puppet/outfits/${outfitKey}_torso.webp`,
-          wingL: `${base}mascot/puppet/outfits/${mascotType}_wing_type_l.webp`,
-          wingR: `${base}mascot/puppet/outfits/${mascotType}_wing_type_r.webp`,
-          wingCoffee: `${base}mascot/puppet/outfits/${mascotType}_wing_coffee_r.webp`,
-          headOpen: `${base}mascot/puppet/heads/${headKey}_open.webp`,
-          headClosed: `${base}mascot/puppet/heads/${headKey}_closed.webp`,
+          rig: `${base}mascot/puppet/rigs/office_bird_${outfitKey}.json?v=${ASSET_VER}`,
+          desk: `${base}mascot/puppet/outfits/desk_front.webp?v=${ASSET_VER}`,
+          chair: `${base}mascot/puppet/outfits/desk_chair.webp?v=${ASSET_VER}`,
+          torso: `${base}mascot/puppet/outfits/${outfitKey}_torso.webp?v=${ASSET_VER}`,
+          wingL: `${base}mascot/puppet/outfits/${mascotType}_wing_type_l.webp?v=${ASSET_VER}`,
+          wingR: `${base}mascot/puppet/outfits/${mascotType}_wing_type_r.webp?v=${ASSET_VER}`,
+          wingCoffee: `${base}mascot/puppet/outfits/${mascotType}_wing_coffee_r.webp?v=${ASSET_VER}`,
+          headOpen: `${base}mascot/puppet/heads/${headKey}_open.webp?v=${ASSET_VER}`,
+          headClosed: `${base}mascot/puppet/heads/${headKey}_closed.webp?v=${ASSET_VER}`,
         };
         const [
           rigJson,
@@ -304,7 +305,7 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
         ]);
         if (cancelled) return;
 
-        sk = readSkeletonJson(rigJson, `office_bird_${outfitKey}`).skeleton;
+        sk = readSkeletonJson(rigJson, `office_${outfitKey}`).skeleton;
         texEntries.push(
           ['desk_front', urls.desk, deskFrontImg],
           ['desk_chair', urls.chair, deskChairImg],
@@ -317,20 +318,20 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
         );
       } else {
         const urls = {
-          rig: `${base}mascot/puppet/rigs/office_bird_${outfitKey}.json`,
-          desk: `${base}mascot/puppet/outfits/desk_front.webp`,
-          chair: `${base}mascot/puppet/outfits/desk_chair.webp`,
-          torso: `${base}mascot/puppet/outfits/${outfitKey}_torso.webp`,
-          coffeeR: `${base}mascot/puppet/outfits/${outfitKey}_arm_coffee_r.webp`,
-          waveR: `${base}mascot/puppet/outfits/${outfitKey}_arm_wave_r.webp`,
-          cheerR: `${base}mascot/puppet/outfits/${outfitKey}_arm_cheer_r.webp`,
-          cheerL: `${base}mascot/puppet/outfits/${outfitKey}_arm_cheer_l.webp`,
-          workL: `${base}mascot/puppet/outfits/${outfitKey}_arm_work_l.webp`,
-          workR: `${base}mascot/puppet/outfits/${outfitKey}_arm_work_r.webp`,
-          typeL: `${base}mascot/puppet/outfits/${outfitKey}_arm_type_down_l.webp`,
-          typeR: `${base}mascot/puppet/outfits/${outfitKey}_arm_type_down_r.webp`,
-          headOpen: `${base}mascot/puppet/heads/${headKey}_open.webp`,
-          headClosed: `${base}mascot/puppet/heads/${headKey}_closed.webp`,
+          rig: `${base}mascot/puppet/rigs/office_${outfitKey}.json?v=${ASSET_VER}`,
+          desk: `${base}mascot/puppet/outfits/desk_front.webp?v=${ASSET_VER}`,
+          chair: `${base}mascot/puppet/outfits/desk_chair.webp?v=${ASSET_VER}`,
+          torso: `${base}mascot/puppet/outfits/${outfitKey}_torso.webp?v=${ASSET_VER}`,
+          coffeeR: `${base}mascot/puppet/outfits/${outfitKey}_arm_coffee_r.webp?v=${ASSET_VER}`,
+          waveR: `${base}mascot/puppet/outfits/${outfitKey}_arm_wave_r.webp?v=${ASSET_VER}`,
+          cheerR: `${base}mascot/puppet/outfits/${outfitKey}_arm_cheer_r.webp?v=${ASSET_VER}`,
+          cheerL: `${base}mascot/puppet/outfits/${outfitKey}_arm_cheer_l.webp?v=${ASSET_VER}`,
+          workL: `${base}mascot/puppet/outfits/${outfitKey}_arm_work_l.webp?v=${ASSET_VER}`,
+          workR: `${base}mascot/puppet/outfits/${outfitKey}_arm_work_r.webp?v=${ASSET_VER}`,
+          typeL: `${base}mascot/puppet/outfits/${outfitKey}_arm_type_down_l.webp?v=${ASSET_VER}`,
+          typeR: `${base}mascot/puppet/outfits/${outfitKey}_arm_type_down_r.webp?v=${ASSET_VER}`,
+          headOpen: `${base}mascot/puppet/heads/${headKey}_open.webp?v=${ASSET_VER}`,
+          headClosed: `${base}mascot/puppet/heads/${headKey}_closed.webp?v=${ASSET_VER}`,
         };
         const [
           rigJson,
@@ -365,7 +366,7 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
         ]);
         if (cancelled) return;
 
-        sk = readSkeletonJson(rigJson, `office_bird_${outfitKey}`).skeleton;
+        sk = readSkeletonJson(rigJson, `office_${outfitKey}`).skeleton;
         texEntries.push(
           ['desk_front', urls.desk, deskFrontImg],
           ['desk_chair', urls.chair, deskChairImg],
@@ -398,6 +399,8 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
       const chairSlotIdx = slotIdx('desk_chair');
       const poseArmLSlotIdx = slotIdx('pose_arm_l');
       const poseArmRSlotIdx = slotIdx('pose_arm_r');
+      const snakeTailBackSlotIdx = slotIdx('snake_tail_back');
+      const snakeTailFrontSlotIdx = slotIdx('snake_tail_front');
       const snakeTailSlotIdx = slotIdx('snake_tail');
       const headBoneIdx = sk.bones.findIndex((b: { name: string }) => b.name === 'head');
       const setupHeadWorld = (() => {
@@ -433,7 +436,18 @@ export const RigbyAvatar: React.FC<RigbyAvatarProps> = ({
 
           // Swap species-aware limb attachments cleanly per active animation!
           const anim = currentAnimRef.current;
-          if (isSnake && snakeTailSlotIdx >= 0) {
+          if (isSnake && (snakeTailBackSlotIdx >= 0 || snakeTailFrontSlotIdx >= 0)) {
+            if (anim === 'working' || anim === 'sleeping') {
+              if (snakeTailBackSlotIdx >= 0) pose.attachment[snakeTailBackSlotIdx] = null;
+              if (snakeTailFrontSlotIdx >= 0) pose.attachment[snakeTailFrontSlotIdx] = 'type';
+            } else if (anim === 'wave' || anim === 'celebrating' || anim === 'alert') {
+              if (snakeTailBackSlotIdx >= 0) pose.attachment[snakeTailBackSlotIdx] = 'wave';
+              if (snakeTailFrontSlotIdx >= 0) pose.attachment[snakeTailFrontSlotIdx] = null;
+            } else {
+              if (snakeTailBackSlotIdx >= 0) pose.attachment[snakeTailBackSlotIdx] = 'coffee';
+              if (snakeTailFrontSlotIdx >= 0) pose.attachment[snakeTailFrontSlotIdx] = null;
+            }
+          } else if (isSnake && snakeTailSlotIdx >= 0) {
             if (anim === 'working' || anim === 'sleeping') {
               pose.attachment[snakeTailSlotIdx] = 'type';
             } else if (anim === 'wave' || anim === 'celebrating' || anim === 'alert') {
