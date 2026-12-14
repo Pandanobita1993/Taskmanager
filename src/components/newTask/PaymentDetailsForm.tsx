@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Check, Upload } from 'lucide-react';
 
 interface PaymentDetailsFormProps {
@@ -7,6 +7,8 @@ interface PaymentDetailsFormProps {
   customPaymentReason: string;
   setCustomPaymentReason: (val: string) => void;
   availableMonths: string[];
+  paymentYear: number;
+  setPaymentYear: (year: number) => void;
   paidMonths: string[];
   toggleMonth: (month: string) => void;
   proofBase64: string;
@@ -21,6 +23,8 @@ export const PaymentDetailsForm: React.FC<PaymentDetailsFormProps> = ({
   customPaymentReason,
   setCustomPaymentReason,
   availableMonths,
+  paymentYear,
+  setPaymentYear,
   paidMonths,
   toggleMonth,
   proofBase64,
@@ -28,6 +32,11 @@ export const PaymentDetailsForm: React.FC<PaymentDetailsFormProps> = ({
   onPasteImage,
   onFileInputChange
 }) => {
+  const [yearOptions] = useState(() => {
+    const yr = new Date().getFullYear();
+    return [yr - 1, yr, yr + 1];
+  });
+
   return (
     <div className="space-y-6 pt-2">
       <h2 className="text-base font-bold text-gray-800 border-b pb-2 flex items-center gap-2">
@@ -78,7 +87,23 @@ export const PaymentDetailsForm: React.FC<PaymentDetailsFormProps> = ({
       </div>
 
       <div>
-        <label className="block text-sm font-semibold text-gray-700 mb-2">Thanh toán cho các tháng *</label>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <label className="block text-sm font-semibold text-gray-700">Thanh toán cho các tháng *</label>
+          <div className="flex items-center gap-1 bg-gray-100 p-0.5 rounded-lg text-xs">
+            {yearOptions.map(yr => (
+              <button
+                key={yr}
+                type="button"
+                onClick={() => setPaymentYear(yr)}
+                className={`px-2.5 py-1 rounded-md font-semibold transition ${
+                  paymentYear === yr ? 'bg-white text-green-700 shadow-xs' : 'text-gray-500 hover:text-gray-800'
+                }`}
+              >
+                {yr}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3">
           {availableMonths.map(month => (
             <label key={month} className={`flex items-center justify-center py-2 px-1 text-xs border rounded-lg cursor-pointer transition-colors ${paidMonths.includes(month) ? 'bg-green-100 border-green-500 text-green-800 font-bold' : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100'}`}>

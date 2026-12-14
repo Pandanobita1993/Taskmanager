@@ -1,7 +1,6 @@
-import { matchesClientSearch } from '../lib/clientSearch';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { ArrowLeft, Save, Check, FileText } from 'lucide-react';
+import { ArrowLeft, Save, Check, FileText, PlusCircle, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import type { UserProfile } from '../lib/profile';
 import type { BusinessDomain } from '../components/newTask/newTaskConstants';
@@ -11,6 +10,7 @@ import { ClientSelectorSection } from '../components/newTask/ClientSelectorSecti
 import { TaskDetailsForm } from '../components/newTask/TaskDetailsForm';
 import { PaymentDetailsForm } from '../components/newTask/PaymentDetailsForm';
 import { TaskCategorySelector } from '../components/newTask/TaskCategorySelector';
+import type { AssignmentMode } from '../components/newTask/TaskCategorySelector';
 import { readCachedProfile } from '../lib/profile';
 import { localDateKey } from '../lib/date';
 import { uploadTaskProofSafe, fileToDataUrl } from '../lib/proofStorage';
@@ -27,22 +27,25 @@ export default function NewTask() {
   
   // State phân loại chính: Việc bình thường vs Thu phí
   const [taskType, setTaskType] = useState<'normal' | 'payment'>('normal');
-  const [taskCategory, setTaskCategory] = useState<'main' | 'support'>('main');
-  const [supportedUserId, setSupportedUserId] = useState('');
+  const [assignmentMode, setAssignmentMode] = useState<AssignmentMode>('main');
+  const [targetUserId, setTargetUserId] = useState('');
   
   // 3 Nghiệp vụ cốt lõi
   const [businessDomain, setBusinessDomain] = useState<BusinessDomain>('ke_toan');
 
-  // Khách hàng & Tìm kiếm nhanh
+  // Khách hàng
   const [selectedClientId, setSelectedClientId] = useState('');
-  const [clientSearch, setClientSearch] = useState('');
   const [contactPerson, setContactPerson] = useState('');
   const [content, setContent] = useState('');
   const [infoProvided, setInfoProvided] = useState('');
   const [infoPending, setInfoPending] = useState('');
   const [notes, setNotes] = useState('');
   const [noteBusy, setNoteBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [quickAddBusy, setQuickAddBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
   const [isUrgent, setIsUrgent] = useState(false);
+  const [dueDate, setDueDate] = useState('');
 
   // Trường chuyên biệt theo nghiệp vụ thực tế
   const [dossierCode, setDossierCode] = useState(''); // Mã hồ sơ điện tử (BHXH hoặc Setup)
@@ -60,6 +63,7 @@ export default function NewTask() {
   const [newClientTax, setNewClientTax] = useState('');
 
   // Payment specific states
+  const [paymentYear, setPaymentYear] = useState<number>(() => new Date().getFullYear());
   const [paidMonths, setPaidMonths] = useState<string[]>([]);
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [proofBase64, setProofBase64] = useState<string>('');
@@ -95,15 +99,7 @@ export default function NewTask() {
   };
 
   // Months generation for Payment
-  const generateMonths = () => {
-    const months = [];
-    const currentYear = new Date().getFullYear();
-    for (let i = 1; i <= 12; i++) {
-      months.push(`Tháng ${i}/${currentYear}`);
-    }
-    return months;
-  };
-  const availableMonths = generateMonths();
+  const availableMonths = Array.from({ length: 12 }, (_, i) => `Tháng ${i + 1}/${paymentYear}`);
 
   const location = useLocation();
 
@@ -123,8 +119,8 @@ export default function NewTask() {
       if (retryData.client_id) setSelectedClientId(retryData.client_id);
       if (retryData.content) setContent(retryData.content);
       if (retryData.contact_person) setContactPerson(retryData.contact_person);
-      if (retryData.task_category) setTaskCategory(retryData.task_category);
-      if (retryData.supported_user_id) setSupportedUserId(retryData.supported_user_id);
+      if (retryData.task_category === 'support') setAssignmentMode('support');
+      if (retryData.supported_user_id) setTargetUserId(retryData.supported_user_id);
       if (retryData.info_provided) setInfoProvided(retryData.info_provided);
       if (retryData.info_pending) setInfoPending(retryData.info_pending);
       if (retryData.is_urgent !== undefined) setIsUrgent(retryData.is_urgent);
@@ -215,52 +211,53 @@ export default function NewTask() {
     }
   };
 
-  const supportedUser = users.find(u => u.id === supportedUserId || u.name === supportedUserId);
+  const targetUser = users.find(u => u.id === targetUserId || u.name === targetUserId);
 
-  // Lọc khách hàng:
-  // CHỈ hiển thị đúng khách hàng có sử dụng dịch vụ tương ứng với nghiệp vụ được chọn:
-  // Riêng công ty nội bộ AN AN luôn hiển thị để làm việc lặt vặt nội bộ
-  const baseClientList = clients.filter(c => {
+  // Lọc khách hàng theo mảng nghiệp vụ (khi tab Thu phí thì hiện tất cả khách của người phụ trách)
+  const filteredClients = clients.filter(c => {
     if (c.id === INTERNAL_COMPANY_CLIENT.id || (c.name?.includes('AN AN') && c.tax_code === 'NỘI BỘ')) {
-      return true;
+      return false;
     }
     const services: string[] = c.services || [];
+    const ownerName = assignmentMode === 'main' ? profile?.fullName : targetUser?.name;
+
+    if (assignmentMode !== 'main' && !targetUser) {
+      return false;
+    }
+
+    if (taskType === 'payment') {
+      if (!ownerName) return true;
+      return (
+        c.accounting_person === ownerName ||
+        c.insurance_person === ownerName ||
+        c.review_person === ownerName ||
+        c.investment_person === ownerName
+      );
+    }
 
     // 1. Kiểm tra nghiệp vụ Kế toán
     if (businessDomain === 'ke_toan') {
       if (!services.includes('Kế toán')) return false;
-      if (taskCategory === 'support') {
-        return supportedUser ? c.accounting_person === supportedUser.name : false;
-      }
-      return profile ? c.accounting_person === profile.fullName : true;
+      return ownerName ? c.accounting_person === ownerName : true;
     }
 
     // 2. Kiểm tra nghiệp vụ BHXH: Chỉ hiện khách hàng có dịch vụ BHXH
     if (businessDomain === 'bhxh') {
       if (!services.includes('BHXH')) return false;
-      if (taskCategory === 'support') {
-        return supportedUser ? c.insurance_person === supportedUser.name : false;
-      }
-      return profile ? c.insurance_person === profile.fullName : true;
+      return ownerName ? c.insurance_person === ownerName : true;
     }
 
     // 3. Kiểm tra nghiệp vụ Rà soát
     if (businessDomain === 'ra_soat') {
       const hasReviewService = services.includes('Rà soát') || services.includes('Kế toán');
       if (!hasReviewService) return false;
-      if (taskCategory === 'support') {
-        return supportedUser ? (c.review_person === supportedUser.name || c.accounting_person === supportedUser.name) : false;
-      }
-      return profile ? (c.review_person === profile.fullName || c.accounting_person === profile.fullName) : true;
+      return ownerName ? (c.review_person === ownerName || c.accounting_person === ownerName) : true;
     }
 
     // 4. Kiểm tra nghiệp vụ Đầu tư
     if (businessDomain === 'dau_tu') {
       if (!services.includes('Đầu tư')) return false;
-      if (taskCategory === 'support') {
-        return supportedUser ? c.investment_person === supportedUser.name : false;
-      }
-      return profile ? c.investment_person === profile.fullName : true;
+      return ownerName ? c.investment_person === ownerName : true;
     }
 
     // 5. Kiểm tra nghiệp vụ Setup
@@ -269,24 +266,17 @@ export default function NewTask() {
       const hasGpkdRole = profile?.additionalRoles?.includes('gpkd');
       if (hasGpkdRole) return true;
       if (isSetupClient) return true;
-      if (taskCategory === 'support') {
-        return supportedUser ? (c.accounting_person === supportedUser.name || c.insurance_person === supportedUser.name) : false;
-      }
-      return profile ? (c.accounting_person === profile.fullName || c.insurance_person === profile.fullName) : true;
+      return ownerName ? (c.accounting_person === ownerName || c.insurance_person === ownerName) : true;
     }
 
     return true;
   });
 
-  // Tìm kiếm theo từ khóa tên hoặc MST
-  const filteredClients = baseClientList.filter(c => {
-    if (!clientSearch.trim()) return true;
-    return matchesClientSearch(`${c.name || ''} ${c.tax_code || ''}`, clientSearch);
-  });
-
   const handleQuickAddClient = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newClientName || !newClientTax) return;
+    if (!newClientName.trim() || !newClientTax.trim() || quickAddBusy) return;
+    setQuickAddBusy(true);
+    setFeedback(null);
     
     try {
       let clientServices = ['Kế toán'];
@@ -314,10 +304,12 @@ export default function NewTask() {
       setShowQuickAddClient(false);
       setNewClientName('');
       setNewClientTax('');
-      alert("Đã tạo nhanh khách hàng thành công!");
+      setFeedback({ type: 'success', text: 'Đã tạo nhanh khách hàng thành công!' });
     } catch(err: any) {
       console.error(err);
-      alert('Lỗi tạo khách hàng nhanh: ' + (err?.message || JSON.stringify(err)));
+      setFeedback({ type: 'error', text: 'Lỗi tạo khách hàng nhanh: ' + (err?.message || 'Không thể lưu') });
+    } finally {
+      setQuickAddBusy(false);
     }
   };
 
@@ -327,19 +319,52 @@ export default function NewTask() {
     );
   };
 
-  const handleSaveTask = async (e: React.FormEvent) => {
+  const resetFormFields = () => {
+    setSelectedClientId('');
+    setContent('');
+    setInputWhat('');
+    setInputPeriod('');
+    setDossierCode('');
+    setAuthorityAgency('');
+    setPaperDossier('');
+    setContactPerson('');
+    setInfoProvided('');
+    setInfoPending('');
+    setNotes('');
+    setIsUrgent(false);
+    setDueDate('');
+    setPaidMonths([]);
+    setProofFile(null);
+    setProofBase64('');
+    setProofFileName('');
+  };
+
+  const handleSaveTask = async (e: React.FormEvent, saveAndContinue = false) => {
     e.preventDefault();
-    if (noteBusy) return;
+    if (noteBusy || saving) return;
+    setFeedback(null);
+
+    if (!isOtherTask && assignmentMode !== 'main' && !targetUser) {
+      setFeedback({ type: 'error', text: 'Vui lòng chọn nhân sự!' });
+      return;
+    }
+
     if (!isOtherTask && !selectedClientId) {
-      alert("Vui lòng chọn khách hàng!");
+      setFeedback({ type: 'error', text: 'Vui lòng chọn khách hàng!' });
       return;
     }
 
     if (isOtherTask && !content.trim()) {
-      alert('Vui lòng nhập nội dung công việc!');
+      setFeedback({ type: 'error', text: 'Vui lòng nhập nội dung công việc!' });
       return;
     }
 
+    if (taskType === 'payment' && paidMonths.length === 0) {
+      setFeedback({ type: 'error', text: 'Vui lòng chọn ít nhất 1 tháng thanh toán!' });
+      return;
+    }
+
+    setSaving(true);
     try {
       let taskClientId = selectedClientId;
       if (isOtherTask) {
@@ -373,8 +398,15 @@ export default function NewTask() {
         finalContent = `Nhập liệu: ${inputWhat.trim()} - Đến: ${inputPeriod.trim()}`;
       }
 
-      // Xây dựng phần ghi chú tổng hợp (kèm cơ quan sở tại, chứng từ giấy nếu có)
+      // Xây dựng phần ghi chú tổng hợp (kèm hạn, người giao, cơ quan sở tại, chứng từ giấy nếu có)
       const noteParts: string[] = [];
+      if (!isOtherTask && assignmentMode === 'assign' && profile?.fullName) {
+        noteParts.push(`Giao bởi: ${profile.fullName}`);
+      }
+      if (taskType === 'normal' && !isOtherTask && dueDate) {
+        const [y, m, d] = dueDate.split('-');
+        noteParts.push(`Hạn hoàn thành: ${d}/${m}/${y}`);
+      }
       if (authorityAgency.trim()) noteParts.push(`Cơ quan sở tại: ${authorityAgency.trim()}`);
       if (paperDossier.trim()) noteParts.push(`Chứng từ giấy: ${paperDossier.trim()}`);
       const combinedNotes = appendWorkNote(notes, noteParts.join(' | '));
@@ -393,14 +425,20 @@ export default function NewTask() {
         }
       }
 
+      const resolvedAssigneeId =
+        !isOtherTask && assignmentMode === 'assign' && targetUser
+          ? targetUser.id || targetUser.name
+          : profile?.id || profile?.fullName;
+      const isSupportTask = !isOtherTask && assignmentMode === 'support';
+
       const newTask = {
         type: taskType,
         client_id: taskClientId,
-        user_id: profile?.id || profile?.fullName,
+        user_id: resolvedAssigneeId,
         status: taskType === 'payment' ? 'completed' : statusAfterFiling('received', isOtherTask ? null : dossierCode),
-        task_category: isOtherTask ? 'main' : taskCategory,
-        supported_user_id: !isOtherTask && taskCategory === 'support' ? (supportedUser?.id || supportedUserId) : null,
-        supported_user_name: !isOtherTask && taskCategory === 'support' ? (supportedUser?.name || supportedUserId) : null,
+        task_category: isSupportTask ? 'support' : 'main',
+        supported_user_id: isSupportTask ? (targetUser?.id || targetUserId) : null,
+        supported_user_name: isSupportTask ? (targetUser?.name || targetUserId) : null,
         action_type: resolvedActionType,
         
         contact_person: isOtherTask ? '' : resolvedContactPerson,
@@ -421,11 +459,22 @@ export default function NewTask() {
       const { error } = await supabase.from('tasks').insert([newTask]);
       if (error) throw error;
 
-      alert("Đã ghi nhận công việc thành công!");
-      navigate('/');
-    } catch(err) {
+      if (saveAndContinue) {
+        resetFormFields();
+        setFeedback({
+          type: 'success',
+          text: assignmentMode === 'assign' && targetUser
+            ? `Đã giao việc cho ${targetUser.name}! Mời bạn nhập tiếp công việc mới.`
+            : 'Đã ghi nhận công việc thành công! Mời bạn nhập tiếp.',
+        });
+      } else {
+        navigate('/');
+      }
+    } catch(err: any) {
       console.error(err);
-      alert('Lỗi ghi nhận công việc');
+      setFeedback({ type: 'error', text: err?.message || 'Lỗi ghi nhận công việc. Vui lòng thử lại.' });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -477,13 +526,27 @@ export default function NewTask() {
           </button>
         </div>
 
-        <form onSubmit={handleSaveTask} className="p-6 sm:p-8 space-y-6">
-          {/* LỰA CHỌN: TÍNH CHẤT NHIỆM VỤ (CHÍNH VS HỖ TRỢ) */}
+        <form onSubmit={(e) => handleSaveTask(e, false)} className="p-6 sm:p-8 space-y-6">
+          {feedback && (
+            <div
+              role={feedback.type === 'error' ? 'alert' : 'status'}
+              className={`p-3.5 rounded-xl border text-sm flex items-center gap-2 ${
+                feedback.type === 'error'
+                  ? 'bg-red-50 border-red-200 text-red-700'
+                  : 'bg-green-50 border-green-200 text-green-800'
+              }`}
+            >
+              {feedback.type === 'error' ? <AlertCircle size={18} /> : <CheckCircle2 size={18} />}
+              <span>{feedback.text}</span>
+            </div>
+          )}
+
+          {/* LỰA CHỌN: HÌNH THỨC TIẾP NHẬN / GIAO VIỆC */}
           {!isOtherTask && <TaskCategorySelector
-            taskCategory={taskCategory}
-            setTaskCategory={setTaskCategory}
-            supportedUserId={supportedUserId}
-            setSupportedUserId={setSupportedUserId}
+            assignmentMode={assignmentMode}
+            setAssignmentMode={setAssignmentMode}
+            targetUserId={targetUserId}
+            setTargetUserId={setTargetUserId}
             users={users}
             currentUserName={profile?.fullName}
             onResetSelectedClient={() => setSelectedClientId('')}
@@ -509,28 +572,26 @@ export default function NewTask() {
               </div>
             </div>
           ) : <ClientSelectorSection
-            clients={clients}
             filteredClients={filteredClients}
             selectedClientId={selectedClientId}
-            clientSearch={clientSearch}
             loadingClients={loadingClients}
             showQuickAddClient={showQuickAddClient}
             newClientName={newClientName}
             newClientTax={newClientTax}
+            quickAddBusy={quickAddBusy}
             onSelectClient={handleSelectClient}
-            onClientSearchChange={setClientSearch}
             onToggleQuickAdd={() => setShowQuickAddClient(!showQuickAddClient)}
             onNewClientNameChange={setNewClientName}
             onNewClientTaxChange={setNewClientTax}
             onQuickAddSubmit={handleQuickAddClient}
           />}
 
-          {!isOtherTask && taskCategory === 'support' && selectedClientId && (() => {
+          {!isOtherTask && assignmentMode === 'support' && selectedClientId && (() => {
             const selectedClient = clients.find(c => c.id === selectedClientId);
             return selectedClient ? (
               <SupportClientCredentials
                 client={selectedClient}
-                supportedUserName={supportedUser?.name}
+                supportedUserName={targetUser?.name}
                 defaultExpanded={true}
                 titlePrefix="Thông tin tài khoản khách hàng để xử lý"
               />
@@ -543,6 +604,8 @@ export default function NewTask() {
               businessDomain={businessDomain}
               isUrgent={isUrgent}
               setIsUrgent={setIsUrgent}
+              dueDate={dueDate}
+              setDueDate={setDueDate}
               selectedTaskCategory={selectedTaskCategory}
               setSelectedTaskCategory={setSelectedTaskCategory}
               inputWhat={inputWhat}
@@ -577,6 +640,8 @@ export default function NewTask() {
               customPaymentReason={customPaymentReason}
               setCustomPaymentReason={setCustomPaymentReason}
               availableMonths={availableMonths}
+              paymentYear={paymentYear}
+              setPaymentYear={setPaymentYear}
               paidMonths={paidMonths}
               toggleMonth={toggleMonth}
               proofBase64={proofBase64}
@@ -605,21 +670,31 @@ export default function NewTask() {
             />
           )}
 
-          <div className="pt-4 border-t border-gray-100 flex justify-end gap-3">
+          <div className="pt-4 border-t border-gray-100 flex flex-wrap justify-end gap-3">
             <button 
               type="button"
+              disabled={saving}
               onClick={() => navigate('/')}
-              className="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg font-medium text-sm transition"
+              className="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg font-medium text-sm transition disabled:opacity-50"
             >
               Hủy
             </button>
+            <button
+              type="button"
+              disabled={noteBusy || saving}
+              onClick={(e) => handleSaveTask(e, true)}
+              className="disabled:opacity-50 px-5 py-2.5 rounded-lg font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 flex items-center gap-2 transition text-sm"
+            >
+              <PlusCircle size={17} />
+              Lưu & Tạo việc tiếp
+            </button>
             <button 
               type="submit" 
-              disabled={noteBusy}
-              className={`disabled:opacity-50 px-8 py-2.5 rounded-lg font-bold text-white flex items-center gap-2 shadow-sm transition ${taskType === 'normal' ? 'bg-blue-600 hover:bg-blue-700' : 'bg-green-600 hover:bg-green-700'}`}
+              disabled={noteBusy || saving}
+              className={`disabled:opacity-50 px-7 py-2.5 rounded-lg font-bold text-white flex items-center gap-2 shadow-sm transition text-sm ${taskType === 'normal' ? 'bg-blue-600 hover:bg-blue-700' : 'bg-green-600 hover:bg-green-700'}`}
             >
               <Save size={18} />
-              Lưu & Xác nhận tiếp nhận
+              {saving ? 'Đang lưu...' : 'Lưu & Xác nhận tiếp nhận'}
             </button>
           </div>
         </form>
