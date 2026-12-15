@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Users, FileSpreadsheet, Building2 } from 'lucide-react';
+import { Users, FileSpreadsheet, Building2, HardDriveDownload } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import type { ReportSettings, Client, UserFormData } from '../components/admin/adminTypes';
 import { defaultReportSettings, defaultClientForm } from '../components/admin/adminTypes';
@@ -7,6 +7,7 @@ import { AdminOverviewTab } from '../components/admin/AdminOverviewTab';
 import { AdminReportsTab } from '../components/admin/AdminReportsTab';
 import { AdminClientsTab } from '../components/admin/AdminClientsTab';
 import { AdminUsersTab } from '../components/admin/AdminUsersTab';
+import { AdminBackupTab } from '../components/admin/AdminBackupTab';
 import { DEFAULT_OFFICE, getOffice } from '../lib/offices';
 import { readCachedProfile } from '../lib/profile';
 import {
@@ -37,7 +38,7 @@ export default function AdminPage() {
     () => readCachedProfile().systemRole || 'staff'
   );
   const [authChecked, setAuthChecked] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'clients' | 'reports'>('users');
+  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'clients' | 'reports' | 'backup'>('users');
   const [loading, setLoading] = useState(false);
 
   // --- Data States ---
@@ -397,7 +398,8 @@ export default function AdminPage() {
           { id: 'overview', icon: <Building2 size={18} />, label: 'Tổng quan' },
           { id: 'users', icon: <Users size={18} />, label: 'Nhân sự' },
           { id: 'clients', icon: <Building2 size={18} />, label: 'Khách hàng' },
-          { id: 'reports', icon: <FileSpreadsheet size={18} />, label: 'Thiết lập báo cáo' }
+          { id: 'reports', icon: <FileSpreadsheet size={18} />, label: 'Thiết lập báo cáo' },
+          { id: 'backup', icon: <HardDriveDownload size={18} />, label: 'Sao lưu dữ liệu' }
         ].map(tab => (
           <button
             key={tab.id}
@@ -470,6 +472,9 @@ export default function AdminPage() {
             onProvisionAuth={provisionAuthForUser}
             onResetPassword={resetUserPassword}
           />
+        )}
+        {!loading && activeTab === 'backup' && (
+          <AdminBackupTab />
         )}
       </div>
     </div>

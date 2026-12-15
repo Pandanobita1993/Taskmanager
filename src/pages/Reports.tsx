@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 import type { UserProfile } from '../lib/profile';
 import { readCachedProfile } from '../lib/profile';
 import { localDateKey } from '../lib/date';
-import { saveFileToPreferredDirectory } from '../lib/fileStorage';
+import { saveFileToPreferredDirectory, WORK_REPORTS_FOLDER } from '../lib/fileStorage';
 import { getOffice } from '../lib/offices';
 import { loadDebtReportSource } from '../lib/debtReportSource';
 import { loadReportTasks } from '../lib/reportTasks';
@@ -96,7 +96,7 @@ export default function Reports() {
 
       const fileName = `BaoCao_KetQua_${profile.fullName.replace(/\s+/g, '_')}_${localDateKey()}.xlsx`;
       const bytes = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-      const saved = await saveFileToPreferredDirectory(fileName, bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').catch(() => ({ success: false }));
+      const saved = await saveFileToPreferredDirectory(fileName, bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', [WORK_REPORTS_FOLDER]).catch(() => ({ success: false }));
       if (!saved.success) XLSX.writeFile(wb, fileName);
       setExportNotice(source.warning || 'Đã xuất báo cáo gồm công việc, sheet NhapLieuMISA và GhiNhanCongNo.');
     } catch (error) {

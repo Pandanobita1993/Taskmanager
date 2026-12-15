@@ -204,7 +204,9 @@ export default function Settings() {
         <section>
           <h2 className="text-lg font-semibold text-blue-700 border-b pb-2 mb-4 flex items-center gap-2"><HardDrive size={19} /> Thư mục báo cáo</h2>
           <div className="rounded-xl bg-blue-50 border border-blue-100 p-4">
-            <p className="text-sm text-gray-700 mb-3">Thư mục gốc chung. Khách hàng chưa gán thư mục riêng (mục bên dưới) sẽ tự tạo thư mục con trong đây. Nếu chưa chọn, file sẽ tải về Downloads.</p>
+            <p className="text-sm text-gray-700 mb-3">
+              Thư mục gốc chung — khi chọn, hệ thống tự tạo sẵn thư mục con <strong>Báo cáo công việc</strong> để lưu báo cáo công việc. Khách hàng chưa gán thư mục riêng (mục bên dưới) cũng sẽ tự tạo thư mục con trong đây. Nếu chưa chọn, file sẽ tải về Downloads.
+            </p>
             <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
               <div className="flex-1 bg-white border rounded-lg px-4 py-2.5 text-sm font-medium text-gray-700">{profile.storagePath || 'Chưa chọn thư mục'}</div>
               <button type="button" onClick={chooseDirectory} className="px-4 py-2.5 bg-white border rounded-lg hover:bg-gray-50 inline-flex items-center justify-center gap-2 text-sm font-semibold"><FolderOpen size={17} className="text-amber-600" /> Chọn thư mục</button>

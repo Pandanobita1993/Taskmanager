@@ -2,7 +2,7 @@ import * as XLSX from 'xlsx-js-style';
 import type { ReportSettings } from './adminTypes';
 import { buildProfessionalReportSheet, formatDateVN } from '../../lib/reportExcelHelper';
 import { localDateKey } from '../../lib/date';
-import { saveFileToPreferredDirectory } from '../../lib/fileStorage';
+import { saveFileToPreferredDirectory, WORK_REPORTS_FOLDER } from '../../lib/fileStorage';
 import { getOffice } from '../../lib/offices';
 import { loadDebtReportSource } from '../../lib/debtReportSource';
 import { buildDebtReportSheet } from '../../lib/debtReportExcel';
@@ -63,8 +63,8 @@ export const exportManagerExcel = async (
 
     const fileName = `BaoCao_QuanLy_${localDateKey()}.xlsx`;
     const bytes = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-    const saved = await saveFileToPreferredDirectory(fileName, bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet').catch(() => false);
-    if (!saved) XLSX.writeFile(wb, fileName);
+    const saved = await saveFileToPreferredDirectory(fileName, bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', [WORK_REPORTS_FOLDER]).catch(() => ({ success: false }));
+    if (!saved.success) XLSX.writeFile(wb, fileName);
     if (source.warning) alert(source.warning);
   } catch (error) {
     alert(error instanceof Error ? error.message : 'Chưa xuất được báo cáo. Vui lòng thử lại.');

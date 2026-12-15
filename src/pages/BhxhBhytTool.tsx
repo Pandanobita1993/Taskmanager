@@ -487,7 +487,7 @@ export default function BhxhBhytTool({
     const filename = `taskflow-bhyt-watchlist-${new Date().toISOString().slice(0, 10)}.json`;
     try {
       const savedToDir = await saveFileToPreferredDirectory(filename, payload, 'application/json');
-      if (savedToDir) {
+      if (savedToDir.success) {
         setStatusMessage(`Đã lưu file cấu hình "${filename}" trực tiếp vào thư mục lưu trữ đã kết nối.`);
         return;
       }
