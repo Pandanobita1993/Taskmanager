@@ -145,7 +145,7 @@ export default function BhxhTools({ clients, initialClientId = '' }: { clients: 
             : 'text-gray-700 hover:bg-gray-100'
         }`}
       >
-        <Building2 size={16} /> Tra cứu đơn vị tham gia BHXH
+        <Building2 size={16} /> Tra cứu đơn vị
       </button>
       <button
         type="button"
@@ -157,7 +157,7 @@ export default function BhxhTools({ clients, initialClientId = '' }: { clients: 
             : 'text-gray-700 hover:bg-gray-100'
         }`}
       >
-        <CreditCard size={16} /> Kiểm tra hạn thẻ BHYT (Theo mã đơn vị)
+        <CreditCard size={16} /> Hạn thẻ BHYT
       </button>
       <button
         type="button"
@@ -169,7 +169,7 @@ export default function BhxhTools({ clients, initialClientId = '' }: { clients: 
             : 'text-gray-700 hover:bg-gray-100'
         }`}
       >
-        <FileSpreadsheet size={16} /> Hồ sơ & Báo cáo BHXH (3 đối tượng & TK3-TS)
+        <FileSpreadsheet size={16} /> Hồ sơ & TK3-TS
       </button>
     </div>
 
@@ -194,11 +194,10 @@ export default function BhxhTools({ clients, initialClientId = '' }: { clients: 
                 </span>
               )}
             </div>
-            <p className="mt-1 text-sm text-gray-600">Tra cứu thông tin đơn vị bằng mã số thuế và mã cơ sở BHXH quản lý.</p>
+            <p className="mt-0.5 text-xs text-gray-500">Tra cứu theo MST + mã cơ sở BHXH 5 chữ số từ Cổng BHXH Việt Nam.</p>
           </div>
           <a href={BHXH_LOOKUP_SOURCE} target="_blank" rel="noopener noreferrer" className={button}><ExternalLink size={16} /> Mở trang nguồn</a>
         </header>
-        <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-sm text-emerald-950">Nhập MST, mã cơ sở BHXH và mã xác nhận trong ảnh rồi bấm Tra cứu.</div>
         <form onSubmit={search} className="space-y-4 rounded-xl border bg-white p-4 sm:p-5">
           <fieldset disabled={busy} className="space-y-4">
             {clients.length > 0 && <label className="block text-sm font-medium">Điền từ khách hàng
