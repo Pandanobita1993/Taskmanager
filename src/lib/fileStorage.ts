@@ -54,6 +54,131 @@ export async function chooseReportsDirectory(): Promise<string> {
   return handle.name;
 }
 
+// ===== Thư mục riêng theo từng khách hàng =====
+const CLIENT_DIR_PREFIX = 'client-dir:';
+
+interface ClientDirectoryRecord {
+  handle: DirectoryHandle;
+  clientName?: string;
+  taxCode?: string;
+  assignedAt: string;
+}
+
+export interface ClientDirectoryAssignment {
+  key: string;
+  folderName: string;
+  clientName?: string;
+  taxCode?: string;
+  assignedAt: string;
+}
+
+function clientDirectoryKeys(taxCode?: string, companyName?: string): string[] {
+  const keys: string[] = [];
+  const taxKey = (taxCode || '').replace(/[^0-9A-Za-z]/g, '').toLowerCase();
+  if (taxKey.length >= 8) keys.push(`${CLIENT_DIR_PREFIX}tax:${taxKey}`);
+  const nameKey = normalizeKey(companyName || '');
+  if (nameKey.length >= 3) keys.push(`${CLIENT_DIR_PREFIX}name:${nameKey}`);
+  return keys;
+}
+
+export function clientDirectoryKey(taxCode?: string, companyName?: string): string | null {
+  return clientDirectoryKeys(taxCode, companyName)[0] || null;
+}
+
+async function idbGet<T>(key: string): Promise<T | null> {
+  const db = await openDatabase();
+  const value = await new Promise<T | null>((resolve, reject) => {
+    const request = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(key);
+    request.onsuccess = () => resolve((request.result as T) || null);
+    request.onerror = () => reject(request.error);
+  });
+  db.close();
+  return value;
+}
+
+async function idbWrite(action: (store: IDBObjectStore) => void): Promise<void> {
+  const db = await openDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    action(tx.objectStore(STORE_NAME));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
+async function readClientDirectory(taxCode?: string, companyName?: string): Promise<ClientDirectoryRecord | null> {
+  for (const key of clientDirectoryKeys(taxCode, companyName)) {
+    const record = await idbGet<ClientDirectoryRecord>(key);
+    if (record?.handle) return record;
+  }
+  return null;
+}
+
+export async function chooseClientDirectory(client: { taxCode?: string; name?: string }): Promise<string> {
+  if (!('showDirectoryPicker' in window)) {
+    throw new Error('Trình duyệt này chưa hỗ trợ chọn thư mục (hãy dùng Chrome hoặc Edge trên máy tính).');
+  }
+  const keys = clientDirectoryKeys(client.taxCode, client.name);
+  if (!keys.length) throw new Error('Khách hàng chưa có MST hoặc tên hợp lệ để gán thư mục.');
+  const handle = await (window as Window & {
+    showDirectoryPicker: (options?: { mode?: 'readwrite'; id?: string }) => Promise<DirectoryHandle>;
+  }).showDirectoryPicker({ mode: 'readwrite' });
+  const record: ClientDirectoryRecord = {
+    handle,
+    clientName: client.name,
+    taxCode: client.taxCode,
+    assignedAt: new Date().toISOString(),
+  };
+  // Lưu dưới khóa chính (MST nếu có), xóa khóa phụ cũ để tránh trỏ lệch
+  await idbWrite((store) => {
+    store.put(record, keys[0]);
+    keys.slice(1).forEach((key) => store.delete(key));
+  });
+  return handle.name;
+}
+
+export async function clearClientDirectory(client: { taxCode?: string; name?: string }): Promise<void> {
+  const keys = clientDirectoryKeys(client.taxCode, client.name);
+  if (!keys.length) return;
+  await idbWrite((store) => keys.forEach((key) => store.delete(key)));
+}
+
+export async function listClientDirectoryAssignments(): Promise<ClientDirectoryAssignment[]> {
+  const db = await openDatabase();
+  const result = await new Promise<ClientDirectoryAssignment[]>((resolve, reject) => {
+    const items: ClientDirectoryAssignment[] = [];
+    const request = db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return resolve(items);
+      const key = String(cursor.key);
+      const value = cursor.value as ClientDirectoryRecord | undefined;
+      if (key.startsWith(CLIENT_DIR_PREFIX) && value?.handle) {
+        items.push({
+          key,
+          folderName: value.handle.name,
+          clientName: value.clientName,
+          taxCode: value.taxCode,
+          assignedAt: value.assignedAt,
+        });
+      }
+      cursor.continue();
+    };
+    request.onerror = () => reject(request.error);
+  });
+  db.close();
+  return result;
+}
+
+async function ensurePermission(handle: DirectoryHandle): Promise<boolean> {
+  let permission = await handle.queryPermission?.({ mode: 'readwrite' });
+  if (permission !== 'granted') {
+    permission = await handle.requestPermission?.({ mode: 'readwrite' });
+  }
+  return permission === 'granted';
+}
+
 export interface TargetFolderSpec {
   taxCode?: string;
   companyName?: string;
@@ -154,17 +279,22 @@ export async function saveFileToPreferredDirectory(
   mimeType: string,
   destination?: TargetFolderSpec | string[]
 ): Promise<SaveFileResult> {
-  const handle = await readHandle();
-  if (!handle) return { success: false };
-
-  let permission = await handle.queryPermission?.({ mode: 'readwrite' });
-  if (permission !== 'granted') {
-    permission = await handle.requestPermission?.({ mode: 'readwrite' });
+  const spec = destination && !Array.isArray(destination) ? destination : null;
+  let clientDir: ClientDirectoryRecord | null = null;
+  if (spec && (spec.taxCode || spec.companyName)) {
+    clientDir = await readClientDirectory(spec.taxCode, spec.companyName).catch(() => null);
+    if (clientDir && !(await ensurePermission(clientDir.handle).catch(() => false))) clientDir = null;
   }
-  if (permission !== 'granted') return { success: false };
+
+  let handle: DirectoryHandle | null = clientDir?.handle || null;
+  if (!handle) {
+    handle = await readHandle();
+    if (!handle) return { success: false };
+    if (!(await ensurePermission(handle))) return { success: false };
+  }
 
   let targetDir: DirectoryHandle = handle;
-  const pathSegments: string[] = [];
+  const pathSegments: string[] = clientDir ? [handle.name] : [];
 
   try {
     if (Array.isArray(destination)) {
@@ -175,7 +305,7 @@ export async function saveFileToPreferredDirectory(
         pathSegments.push(clean);
       }
     } else if (destination && (destination.taxCode || destination.companyName || destination.unitCode || destination.subFolders)) {
-      if (destination.taxCode || destination.companyName) {
+      if (!clientDir && (destination.taxCode || destination.companyName)) {
         const cust = await resolveCustomerDirectory(
           targetDir as DirectoryHandle & { values?: () => AsyncIterable<FileSystemHandle> },
           destination.taxCode,
