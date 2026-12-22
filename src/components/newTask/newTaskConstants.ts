@@ -66,3 +66,14 @@ export const INTERNAL_COMPANY_CLIENT = {
   contact_phone: '',
   services: ['Kế toán', 'BHXH', 'Setup', 'Rà soát', 'Đầu tư']
 };
+
+export function isInternalCompanyClient(
+  client?: { id?: string; name?: string | null; tax_code?: string | null } | null
+): boolean {
+  if (!client) return false;
+  if (client.id === INTERNAL_COMPANY_CLIENT.id) return true;
+  const upperName = (client.name || '').toUpperCase();
+  const upperTax = (client.tax_code || '').trim().toUpperCase();
+  if (upperTax === 'NỘI BỘ') return true;
+  return upperName.includes('DỊCH VỤ KẾ TOÁN AN AN');
+}

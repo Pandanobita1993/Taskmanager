@@ -1,10 +1,12 @@
 import React from 'react';
-import { Building2, Plus } from 'lucide-react';
+import { Building2, Check, Plus } from 'lucide-react';
 import ClientSelect from '../ClientSelect';
+import { isInternalCompanyClient } from './newTaskConstants';
 
 interface ClientSelectorSectionProps {
   filteredClients: any[];
   selectedClientId: string;
+  internalClientId?: string;
   loadingClients: boolean;
   showQuickAddClient: boolean;
   newClientName: string;
@@ -20,6 +22,7 @@ interface ClientSelectorSectionProps {
 export const ClientSelectorSection: React.FC<ClientSelectorSectionProps> = ({
   filteredClients,
   selectedClientId,
+  internalClientId,
   loadingClients,
   showQuickAddClient,
   newClientName,
@@ -33,18 +36,35 @@ export const ClientSelectorSection: React.FC<ClientSelectorSectionProps> = ({
 }) => {
   return (
     <div className="space-y-3 pt-2">
-      <div className="flex justify-between items-center border-b pb-2">
+      <div className="flex flex-wrap justify-between items-center gap-2 border-b pb-2">
         <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
           <Building2 size={18} className="text-blue-600" />
           2. Thông tin Doanh nghiệp / Khách hàng
         </h2>
-        <button
-          type="button"
-          onClick={onToggleQuickAdd}
-          className="text-xs text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-1"
-        >
-          <Plus size={14} /> {showQuickAddClient ? 'Đóng thêm nhanh' : 'Thêm nhanh Cty mới'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {internalClientId && (
+            <button
+              type="button"
+              onClick={() => onSelectClient(internalClientId)}
+              className={`text-xs px-2.5 py-1 rounded-full border font-semibold flex items-center gap-1 transition ${
+                selectedClientId === internalClientId
+                  ? 'bg-amber-100 border-amber-400 text-amber-900'
+                  : 'bg-amber-50/80 border-amber-200 text-amber-800 hover:bg-amber-100'
+              }`}
+              title="Chọn nhanh Công ty TNHH Dịch vụ Kế toán An An cho các việc BHXH, Thuế, Kế toán nội bộ"
+            >
+              {selectedClientId === internalClientId ? <Check size={13} /> : <Building2 size={13} />}
+              {selectedClientId === internalClientId ? 'Đang chọn: Nội bộ An An' : 'Chọn nhanh: Nội bộ An An'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onToggleQuickAdd}
+            className="text-xs text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-1"
+          >
+            <Plus size={14} /> {showQuickAddClient ? 'Đóng thêm nhanh' : 'Thêm nhanh Cty mới'}
+          </button>
+        </div>
       </div>
 
       {/* Khung thêm nhanh Cty */}
@@ -96,11 +116,21 @@ export const ClientSelectorSection: React.FC<ClientSelectorSectionProps> = ({
           className="w-full px-3.5 py-2.5 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 font-medium text-sm bg-white mt-1.5 first:mt-0"
         >
           <option value="">-- Chọn khách hàng ({filteredClients.length} công ty khả dụng) --</option>
-          {filteredClients.map((c) => (
-            <option key={c.id} value={c.id} data-search={c.tax_code}>
-              {c.name} (MST: {c.tax_code})
-            </option>
-          ))}
+          {filteredClients.map((c) => {
+            const isInternal = isInternalCompanyClient(c);
+            const displayLabel = isInternal && !String(c.name || '').includes('Nội bộ')
+              ? `[Nội bộ] ${c.name} (MST: ${c.tax_code})`
+              : `${c.name} (MST: ${c.tax_code})`;
+            return (
+              <option
+                key={c.id}
+                value={c.id}
+                data-search={isInternal ? `${c.tax_code || ''} noi bo an an` : c.tax_code}
+              >
+                {displayLabel}
+              </option>
+            );
+          })}
         </ClientSelect>
       )}
     </div>

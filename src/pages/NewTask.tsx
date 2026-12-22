@@ -4,7 +4,7 @@ import { ArrowLeft, Save, Check, FileText, PlusCircle, AlertCircle, CheckCircle2
 import { supabase } from '../lib/supabase';
 import type { UserProfile } from '../lib/profile';
 import type { BusinessDomain } from '../components/newTask/newTaskConstants';
-import { INTERNAL_COMPANY_CLIENT } from '../components/newTask/newTaskConstants';
+import { INTERNAL_COMPANY_CLIENT, isInternalCompanyClient } from '../components/newTask/newTaskConstants';
 import { BusinessDomainSelector } from '../components/newTask/BusinessDomainSelector';
 import { ClientSelectorSection } from '../components/newTask/ClientSelectorSection';
 import { TaskDetailsForm } from '../components/newTask/TaskDetailsForm';
@@ -199,7 +199,7 @@ export default function NewTask() {
           };
         });
         // Đảm bảo CÔNG TY TNHH DỊCH VỤ KẾ TOÁN AN AN (Nội bộ) luôn có trong danh sách
-        const hasInternalAnAn = formattedClients.some((c: any) => c.name?.includes('AN AN') && c.tax_code === 'NỘI BỘ');
+        const hasInternalAnAn = formattedClients.some((c: any) => isInternalCompanyClient(c));
         const finalClients = hasInternalAnAn ? formattedClients : [INTERNAL_COMPANY_CLIENT, ...formattedClients];
         setClients(finalClients);
       }
@@ -213,19 +213,21 @@ export default function NewTask() {
 
   const targetUser = users.find(u => u.id === targetUserId || u.name === targetUserId);
 
-  // Lọc khách hàng theo mảng nghiệp vụ (khi tab Thu phí thì hiện tất cả khách của người phụ trách)
-  const filteredClients = clients.filter(c => {
-    if (c.id === INTERNAL_COMPANY_CLIENT.id || (c.name?.includes('AN AN') && c.tax_code === 'NỘI BỘ')) {
-      return false;
-    }
-    const services: string[] = c.services || [];
-    const ownerName = assignmentMode === 'main' ? profile?.fullName : targetUser?.name;
+  // Lọc khách hàng theo mảng nghiệp vụ (cho phép chọn Công ty nội bộ An An ở mọi mảng công việc chuyên môn: Thuế/Kế toán, BHXH, Setup, Rà soát, Đầu tư)
+  const filteredClients = clients
+    .filter(c => {
+      if (assignmentMode !== 'main' && !targetUser) {
+        return false;
+      }
 
-    if (assignmentMode !== 'main' && !targetUser) {
-      return false;
-    }
+      if (isInternalCompanyClient(c)) {
+        return taskType === 'normal';
+      }
 
-    if (taskType === 'payment') {
+      const services: string[] = c.services || [];
+      const ownerName = assignmentMode === 'main' ? profile?.fullName : targetUser?.name;
+
+      if (taskType === 'payment') {
       if (!ownerName) return true;
       return (
         c.accounting_person === ownerName ||
@@ -269,8 +271,11 @@ export default function NewTask() {
       return ownerName ? (c.accounting_person === ownerName || c.insurance_person === ownerName) : true;
     }
 
-    return true;
-  });
+      return true;
+    })
+    .sort((a, b) => Number(isInternalCompanyClient(b)) - Number(isInternalCompanyClient(a)));
+
+  const internalClientInList = filteredClients.find(c => isInternalCompanyClient(c));
 
   const handleQuickAddClient = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -367,17 +372,33 @@ export default function NewTask() {
     setSaving(true);
     try {
       let taskClientId = selectedClientId;
-      if (isOtherTask) {
-        const { data: internalClient, error: lookupError } = await supabase.from('clients').select('id').eq('tax_code', 'NỘI BỘ').is('archived_at', null).ilike('name', '%AN AN%').limit(1).maybeSingle();
+      if (isOtherTask || selectedClientId === INTERNAL_COMPANY_CLIENT.id) {
+        const { data: internalClient, error: lookupError } = await supabase
+          .from('clients')
+          .select('*')
+          .is('archived_at', null)
+          .or('tax_code.eq.NỘI BỘ,name.ilike.%DỊCH VỤ KẾ TOÁN AN AN%')
+          .limit(1)
+          .maybeSingle();
         if (lookupError) throw lookupError;
         if (internalClient) {
           taskClientId = internalClient.id;
+          setClients(prev => {
+            const withoutPlaceholder = prev.filter(c => c.id !== INTERNAL_COMPANY_CLIENT.id);
+            return withoutPlaceholder.some(c => c.id === internalClient.id)
+              ? withoutPlaceholder
+              : [internalClient, ...withoutPlaceholder];
+          });
         } else {
           const { id: _placeholderId, ...internalClientData } = INTERNAL_COMPANY_CLIENT;
-          const { data, error } = await supabase.from('clients').insert([{ ...internalClientData, name: 'CÔNG TY TNHH DỊCH VỤ KẾ TOÁN AN AN' }]).select().single();
+          const { data, error } = await supabase
+            .from('clients')
+            .insert([{ ...internalClientData, name: 'CÔNG TY TNHH DỊCH VỤ KẾ TOÁN AN AN' }])
+            .select()
+            .single();
           if (error) throw error;
           taskClientId = data.id;
-          setClients(prev => [...prev, data]);
+          setClients(prev => [data, ...prev.filter(c => c.id !== INTERNAL_COMPANY_CLIENT.id)]);
         }
       }
       const actualPaymentReason = paymentReason === 'Khác' ? customPaymentReason : paymentReason;
@@ -574,6 +595,7 @@ export default function NewTask() {
           ) : <ClientSelectorSection
             filteredClients={filteredClients}
             selectedClientId={selectedClientId}
+            internalClientId={taskType === 'normal' ? internalClientInList?.id : undefined}
             loadingClients={loadingClients}
             showQuickAddClient={showQuickAddClient}
             newClientName={newClientName}
