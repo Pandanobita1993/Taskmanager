@@ -58,14 +58,22 @@ export const QUICK_AGENCIES = [
   'Cơ quan BHXH Cần Thơ'
 ];
 
+export const INTERNAL_COMPANY_TAX_CODE = '1101913738';
+
 export const INTERNAL_COMPANY_CLIENT = {
   id: 'internal_an_an',
-  name: 'CÔNG TY TNHH DỊCH VỤ KẾ TOÁN AN AN (Nội bộ)',
-  tax_code: 'NỘI BỘ',
+  name: 'CÔNG TY TNHH DỊCH VỤ KẾ TOÁN AN AN',
+  tax_code: INTERNAL_COMPANY_TAX_CODE,
   contact_name: 'Nội bộ công ty',
   contact_phone: '',
   services: ['Kế toán', 'BHXH', 'Setup', 'Rà soát', 'Đầu tư']
 };
+
+export function isLegacyPlaceholderInternalClient(
+  client?: { tax_code?: string | null } | null
+): boolean {
+  return (client?.tax_code || '').trim().toUpperCase() === 'NỘI BỘ';
+}
 
 export function isInternalCompanyClient(
   client?: { id?: string; name?: string | null; tax_code?: string | null } | null
@@ -74,6 +82,37 @@ export function isInternalCompanyClient(
   if (client.id === INTERNAL_COMPANY_CLIENT.id) return true;
   const upperName = (client.name || '').toUpperCase();
   const upperTax = (client.tax_code || '').trim().toUpperCase();
-  if (upperTax === 'NỘI BỘ') return true;
+  if (upperTax === INTERNAL_COMPANY_TAX_CODE || upperTax === 'NỘI BỘ') return true;
   return upperName.includes('DỊCH VỤ KẾ TOÁN AN AN');
+}
+
+/**
+ * Loại bỏ bản ghi trùng "MST: NỘI BỘ" khi trong danh sách đã có Công ty TNHH Dịch vụ Kế toán An An thật (MST 1101913738).
+ */
+export function dedupeInternalCompanyClients<
+  T extends { id?: string; name?: string | null; tax_code?: string | null }
+>(list: T[]): T[] {
+  const realInternal = list.find(
+    (c) => isInternalCompanyClient(c) && !isLegacyPlaceholderInternalClient(c) && c.id !== INTERNAL_COMPANY_CLIENT.id
+  ) || list.find((c) => isInternalCompanyClient(c) && !isLegacyPlaceholderInternalClient(c));
+
+  if (realInternal) {
+    let keptPrimary = false;
+    return list.filter((c) => {
+      if (!isInternalCompanyClient(c)) return true;
+      if (isLegacyPlaceholderInternalClient(c)) return false;
+      if (c.id === INTERNAL_COMPANY_CLIENT.id && realInternal.id !== INTERNAL_COMPANY_CLIENT.id) return false;
+      if (keptPrimary) return false;
+      keptPrimary = true;
+      return true;
+    });
+  }
+
+  let keptFallback = false;
+  return list.filter((c) => {
+    if (!isInternalCompanyClient(c)) return true;
+    if (keptFallback) return false;
+    keptFallback = true;
+    return true;
+  });
 }

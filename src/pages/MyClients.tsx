@@ -4,6 +4,7 @@ import { ArrowUpToLine, Building2, ListOrdered, Save, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import type { UserProfile } from '../lib/profile';
 import { readCachedProfile } from '../lib/profile';
+import { dedupeInternalCompanyClients } from '../components/newTask/newTaskConstants';
 import { clientDetailUpdates } from '../lib/clientDetails';
 import { clientOrderKey, orderClients, readClientOrder, saveClientOrder } from '../lib/clientOrder';
 import { ClientOrderModal } from '../components/ClientOrderModal';
@@ -89,7 +90,7 @@ export default function MyClients() {
         c.review_person === userProfile.fullName ||
         c.investment_person === userProfile.fullName
       );
-      setClients(myClients);
+      setClients(dedupeInternalCompanyClients(myClients));
     } catch(err) {
       console.error(err);
     } finally {

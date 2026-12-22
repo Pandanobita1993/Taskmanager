@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Bell, ClipboardCheck, FileCheck2, FileCode2, ReceiptText } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { readCachedProfile } from '../lib/profile';
-import { isInternalCompanyClient } from '../components/newTask/newTaskConstants';
+import { dedupeInternalCompanyClients, isInternalCompanyClient } from '../components/newTask/newTaskConstants';
 import type { TaxClientOption } from '../lib/taxAccounting';
 
 const PaymentFollowups = lazy(() => import('./PaymentFollowups'));
@@ -38,15 +38,16 @@ export default function TaxCenter() {
       .order('name')
       .then(({ data }) => {
         if (!data) return;
+        const cleanData = dedupeInternalCompanyClients(data);
         const mine = profile.fullName
-          ? data.filter((c: any) =>
+          ? cleanData.filter((c: any) =>
               isInternalCompanyClient(c) ||
               c.accounting_person === profile.fullName ||
               c.insurance_person === profile.fullName ||
               (c.services || []).some((s: string) => s === `Rà soát:${profile.fullName}` || s === `Đầu tư:${profile.fullName}`)
             )
-          : data;
-        setClients((mine.length ? mine : data).map((c: any) => ({
+          : cleanData;
+        setClients((mine.length ? mine : cleanData).map((c: any) => ({
           id: c.id,
           name: c.name,
           tax_code: c.tax_code || '',

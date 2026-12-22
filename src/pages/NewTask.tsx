@@ -4,7 +4,13 @@ import { ArrowLeft, Save, Check, FileText, PlusCircle, AlertCircle, CheckCircle2
 import { supabase } from '../lib/supabase';
 import type { UserProfile } from '../lib/profile';
 import type { BusinessDomain } from '../components/newTask/newTaskConstants';
-import { INTERNAL_COMPANY_CLIENT, isInternalCompanyClient } from '../components/newTask/newTaskConstants';
+import {
+  INTERNAL_COMPANY_CLIENT,
+  INTERNAL_COMPANY_TAX_CODE,
+  dedupeInternalCompanyClients,
+  isInternalCompanyClient,
+  isLegacyPlaceholderInternalClient,
+} from '../components/newTask/newTaskConstants';
 import { BusinessDomainSelector } from '../components/newTask/BusinessDomainSelector';
 import { ClientSelectorSection } from '../components/newTask/ClientSelectorSection';
 import { TaskDetailsForm } from '../components/newTask/TaskDetailsForm';
@@ -198,9 +204,25 @@ export default function NewTask() {
             investment_person
           };
         });
-        // Đảm bảo CÔNG TY TNHH DỊCH VỤ KẾ TOÁN AN AN (Nội bộ) luôn có trong danh sách
-        const hasInternalAnAn = formattedClients.some((c: any) => isInternalCompanyClient(c));
-        const finalClients = hasInternalAnAn ? formattedClients : [INTERNAL_COMPANY_CLIENT, ...formattedClients];
+        // Gộp & ẩn bản ghi cũ "MST: NỘI BỘ" nếu trong DB đã có An An thật (MST 1101913738)
+        const realInternalInDb = formattedClients.find(
+          (c: any) => isInternalCompanyClient(c) && !isLegacyPlaceholderInternalClient(c)
+        );
+        const legacyDummies = formattedClients.filter(
+          (c: any) => isLegacyPlaceholderInternalClient(c) && c.id && c.id !== realInternalInDb?.id
+        );
+        if (realInternalInDb && legacyDummies.length > 0) {
+          void (async () => {
+            for (const dummy of legacyDummies) {
+              await supabase.from('tasks').update({ client_id: realInternalInDb.id }).eq('client_id', dummy.id);
+              await supabase.from('clients').update({ archived_at: new Date().toISOString() }).eq('id', dummy.id);
+            }
+          })();
+        }
+
+        const deduped = dedupeInternalCompanyClients(formattedClients);
+        const hasInternalAnAn = deduped.some((c: any) => isInternalCompanyClient(c));
+        const finalClients = hasInternalAnAn ? deduped : [INTERNAL_COMPANY_CLIENT, ...deduped];
         setClients(finalClients);
       }
       if (usersRes.data) setUsers(usersRes.data);
@@ -373,22 +395,24 @@ export default function NewTask() {
     try {
       let taskClientId = selectedClientId;
       if (isOtherTask || selectedClientId === INTERNAL_COMPANY_CLIENT.id) {
-        const { data: internalClient, error: lookupError } = await supabase
+        const { data: internalRows, error: lookupError } = await supabase
           .from('clients')
           .select('*')
           .is('archived_at', null)
-          .or('tax_code.eq.NỘI BỘ,name.ilike.%DỊCH VỤ KẾ TOÁN AN AN%')
-          .limit(1)
-          .maybeSingle();
+          .or(`tax_code.eq.${INTERNAL_COMPANY_TAX_CODE},name.ilike.%DỊCH VỤ KẾ TOÁN AN AN%,tax_code.eq.NỘI BỘ`);
         if (lookupError) throw lookupError;
+        const internalClient =
+          (internalRows || []).find((c: any) => !isLegacyPlaceholderInternalClient(c)) ||
+          (internalRows || [])[0] ||
+          null;
         if (internalClient) {
           taskClientId = internalClient.id;
-          setClients(prev => {
-            const withoutPlaceholder = prev.filter(c => c.id !== INTERNAL_COMPANY_CLIENT.id);
-            return withoutPlaceholder.some(c => c.id === internalClient.id)
-              ? withoutPlaceholder
-              : [internalClient, ...withoutPlaceholder];
-          });
+          setClients(prev =>
+            dedupeInternalCompanyClients([
+              internalClient,
+              ...prev.filter(c => c.id !== INTERNAL_COMPANY_CLIENT.id),
+            ])
+          );
         } else {
           const { id: _placeholderId, ...internalClientData } = INTERNAL_COMPANY_CLIENT;
           const { data, error } = await supabase
@@ -398,7 +422,7 @@ export default function NewTask() {
             .single();
           if (error) throw error;
           taskClientId = data.id;
-          setClients(prev => [data, ...prev.filter(c => c.id !== INTERNAL_COMPANY_CLIENT.id)]);
+          setClients(prev => dedupeInternalCompanyClients([data, ...prev.filter(c => c.id !== INTERNAL_COMPANY_CLIENT.id)]));
         }
       }
       const actualPaymentReason = paymentReason === 'Khác' ? customPaymentReason : paymentReason;

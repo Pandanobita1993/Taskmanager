@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FolderCog, FolderOpen, Search, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { matchesClientSearch } from '../../lib/clientSearch';
+import { dedupeInternalCompanyClients } from '../newTask/newTaskConstants';
 import {
   chooseClientDirectory,
   clearClientDirectory,
@@ -42,7 +43,7 @@ export default function ClientFolderSettings() {
       ]);
       if (cancelled) return;
       if (error) setNotice({ tone: 'error', text: `Không tải được danh sách khách hàng: ${error.message}` });
-      setClients((data as ClientRow[]) || []);
+      setClients(dedupeInternalCompanyClients((data as ClientRow[]) || []));
       setLoading(false);
     })();
     return () => { cancelled = true; };

@@ -9,6 +9,7 @@ import { AdminClientsTab } from '../components/admin/AdminClientsTab';
 import { AdminUsersTab } from '../components/admin/AdminUsersTab';
 import { AdminBackupTab } from '../components/admin/AdminBackupTab';
 import { DEFAULT_OFFICE, getOffice } from '../lib/offices';
+import { dedupeInternalCompanyClients } from '../components/newTask/newTaskConstants';
 import { readCachedProfile } from '../lib/profile';
 import {
   callManageStaffAuth,
@@ -115,7 +116,7 @@ export default function AdminPage() {
             investment_person
           };
         });
-        setClients(formattedClients);
+        setClients(dedupeInternalCompanyClients(formattedClients));
       }
       if (reportRes.data && reportRes.data.length > 0) {
         setReportSettings(reportRes.data[0]);
