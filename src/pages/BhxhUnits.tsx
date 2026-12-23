@@ -448,15 +448,56 @@ export default function BhxhUnits({ onChanged }: { onChanged: () => void }) {
   }
 
   const selected = params.get('client') || '';
+  const agencyFilter = params.get('agency') || '';
   const queryText = search.trim().toLocaleLowerCase('vi');
+  const unitMatchesAgency = (unit: BhxhUnit) => {
+    if (!agencyFilter) return true;
+    const agencyId = receiversByUnit[unit.id]?.agency_id || '';
+    return agencyFilter === 'none' ? !agencyId : agencyId === agencyFilter;
+  };
+  const agencyUnitCounts = new Map<string, number>();
+  let unassignedUnitCount = 0;
+  for (const client of clients) {
+    for (const unit of client.units) {
+      if (!unit.is_active) continue;
+      const agencyId = receiversByUnit[unit.id]?.agency_id || '';
+      if (agencyId) agencyUnitCounts.set(agencyId, (agencyUnitCounts.get(agencyId) || 0) + 1);
+      else unassignedUnitCount += 1;
+    }
+  }
+  const usedAgencies = agencies.filter((a) => agencyUnitCounts.has(a.id));
   const filteredClients = clients.filter(
     (client) =>
-      !queryText ||
-      `${client.name} ${client.tax_code} ${client.units.map((unit) => unit.code).join(' ')}`
-        .toLocaleLowerCase('vi')
-        .includes(queryText)
+      (!queryText ||
+        `${client.name} ${client.tax_code} ${client.units.map((unit) => unit.code).join(' ')}`
+          .toLocaleLowerCase('vi')
+          .includes(queryText)) &&
+      (!agencyFilter || client.units.some(unitMatchesAgency))
   );
   const visible = filteredClients.filter((client) => !selected || client.id === selected);
+  const visibleUnitRows = visible.flatMap((client) =>
+    client.units
+      .filter((unit) => unit.is_active && unit.code.trim() && unitMatchesAgency(unit))
+      .map((unit) => ({ client, unit }))
+  );
+  const setAgencyFilter = (value: string) =>
+    setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete('unit');
+      next.delete('client');
+      if (value) next.set('agency', value);
+      else next.delete('agency');
+      return next;
+    });
+  const copyVisibleUnitCodes = async () => {
+    const text = visibleUnitRows.map(({ client, unit }) => `${unit.code.trim()}\t${client.name}\t${client.tax_code}`).join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setMessage(`Đã sao chép ${visibleUnitRows.length} mã đơn vị (mã · tên công ty · MST) để dán tra cứu C12.`);
+    } catch {
+      setError('Không sao chép được vào bộ nhớ tạm. Vui lòng thử lại.');
+    }
+  };
   const formClient = clients.find((client) => client.id === form?.client_id);
   const selectedFormAgency = agencies.find((a) => a.id === form?.agency_id);
   const carryCandidates = form && !form.version ? compatibleSourceUnits(formClient, form.id, form.kind) : [];
@@ -490,6 +531,18 @@ export default function BhxhUnits({ onChanged }: { onChanged: () => void }) {
           <input className={field} placeholder="Gõ tên cty, MST hoặc mã ĐV..." value={search} onChange={(event) => setSearch(event.target.value)} />
         </label>
         <label className="flex-1 min-w-44 text-xs text-gray-600">
+          Lọc theo BHXH cơ sở
+          <select className={field} value={agencyFilter} onChange={(event) => setAgencyFilter(event.target.value)}>
+            <option value="">Tất cả cơ sở BHXH</option>
+            {usedAgencies.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.agency_code} · {a.name} ({agencyUnitCounts.get(a.id)} mã)
+              </option>
+            ))}
+            {unassignedUnitCount > 0 && <option value="none">Chưa gắn cơ sở BHXH ({unassignedUnitCount} mã)</option>}
+          </select>
+        </label>
+        <label className="flex-1 min-w-44 text-xs text-gray-600">
           Lọc theo khách hàng
           <select
             className={field}
@@ -513,6 +566,35 @@ export default function BhxhUnits({ onChanged }: { onChanged: () => void }) {
           </select>
         </label>
       </div>
+
+      {agencyFilter && !loading && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 text-sm">
+          <p className="text-emerald-900">
+            <strong>{visibleUnitRows.length}</strong> mã đơn vị đang dùng · <strong>{visible.length}</strong> khách thuộc{' '}
+            <strong>
+              {agencyFilter === 'none'
+                ? 'nhóm chưa gắn cơ sở BHXH'
+                : (() => {
+                    const a = agencies.find((item) => item.id === agencyFilter);
+                    return a ? `${a.agency_code} · ${a.name}` : 'cơ sở đã chọn';
+                  })()}
+            </strong>
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className={`${button} bg-white text-emerald-800 border-emerald-300 hover:bg-emerald-100`}
+              disabled={!visibleUnitRows.length}
+              onClick={() => void copyVisibleUnitCodes()}
+            >
+              Sao chép danh sách mã
+            </button>
+            <button type="button" className={`${button} bg-white`} onClick={() => setAgencyFilter('')}>
+              Bỏ lọc
+            </button>
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <p className="text-sm text-gray-500">Đang tải mã đơn vị…</p>
@@ -539,7 +621,7 @@ export default function BhxhUnits({ onChanged }: { onChanged: () => void }) {
             </div>
             {!client.can_edit_units && <p className="text-xs text-gray-500">Cần phân quyền BHXH để thiết lập mã đơn vị.</p>}
             {!client.units.length && <p className="text-xs text-amber-800">Chưa thiết lập mã đơn vị.</p>}
-            {client.units.map((unit) => {
+            {client.units.filter(unitMatchesAgency).map((unit) => {
               const rec = receiversByUnit[unit.id];
               const ag = rec?.agency_id ? agencies.find((a) => a.id === rec.agency_id) : undefined;
               const acc = ag?.accounts.find((a) => a.id === rec?.account_id);
