@@ -3,10 +3,16 @@ export interface C12Draft {
   reportedPaid: number | null; reportedClosing: number | null; warnings: string[];
 }
 export interface PdfTextItem { str: string; transform: number[]; width?: number; height?: number }
-const folded = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+const normalizePdfText = (text: string) =>
+  text
+    // oxlint-disable-next-line eslint/no-control-regex -- BHXH C12 PDFs encode word spaces as U+0003 (ETX)
+    .replace(/[\u0000-\u001f\u007f\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f\u3000\ufeff]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+const folded = (text: string) => normalizePdfText(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 // Only plain integers or complete thousands groups; decimals/rates are not money.
 export function parseC12Money(text: string): number | null {
-  const value = text.trim().replace(/\s/g, '').replace(/(?:đ|₫|dồng|đồng|dong)$/i, '').replace(/^\((.+)\)$/, '-$1').replace(/−/g, '-');
+  const value = normalizePdfText(text).replace(/\s/g, '').replace(/(?:đ|₫|dồng|đồng|dong)$/i, '').replace(/^\((.+)\)$/, '-$1').replace(/−/g, '-');
   if (!/^-?(?:\d{1,15}|\d{1,3}(?:,\d{3})+|\d{1,3}(?:\.\d{3})+)$/.test(value)) return null;
   const number = Number(value.replace(/[.,]/g, ''));
   return Number.isSafeInteger(number) && Math.abs(number) <= 999999999999999 ? number : null;
@@ -30,7 +36,7 @@ export function c12TotalColumnBoundary(items: PdfTextItem[]) {
 export function c12TextLines(items: PdfTextItem[], columnBoundary: number | null = c12TotalColumnBoundary(items)) {
   const rows: { y: number; tol: number; items: PdfTextItem[] }[] = [];
   for (const item of [...items].sort((a, b) => b.transform[5] - a.transform[5] || a.transform[4] - b.transform[4])) {
-    if (!item.str.trim()) continue;
+    if (!normalizePdfText(item.str)) continue;
     const itemTol = Math.max(3.5, Math.min(6, (item.height || 8) * 0.45));
     let row = rows.find(row => Math.abs(row.y - item.transform[5]) <= Math.max(row.tol, itemTol));
     if (!row) { row = { y: item.transform[5], tol: itemTol, items: [] }; rows.push(row); }
@@ -38,23 +44,24 @@ export function c12TextLines(items: PdfTextItem[], columnBoundary: number | null
   }
   return rows.sort((a, b) => b.y - a.y).map(row => {
     const ordered = row.items.sort((a, b) => a.transform[4] - b.transform[4]);
-    const text = ordered.map(item => item.str).join(' ').replace(/\s+/g, ' ').trim();
+    const text = normalizePdfText(ordered.map(item => item.str).join(' '));
     if (TOTAL_ROW_RE.test(folded(text))) {
       const totalItems = columnBoundary === null ? [] : ordered.filter(item => item.transform[4] + (item.width || 0) / 2 >= columnBoundary && parseC12Money(item.str) !== null);
       if (!totalItems.length) return `${text} [Chưa đọc được cột CỘNG]`;
       const rightMost = totalItems[totalItems.length - 1];
-      if (ordered[ordered.length - 1] !== rightMost) return `${text} ${rightMost.str.trim()}`;
+      if (ordered[ordered.length - 1] !== rightMost) return `${text} ${normalizePdfText(rightMost.str)}`;
     }
     return text;
   });
 }
 export function parseC12Lines(lines: string[]): C12Draft {
-  const text = folded(lines.join('\n'));
+  const cleanLines = lines.map(normalizePdfText).filter(Boolean);
+  const text = folded(cleanLines.join('\n'));
   const warnings: string[] = [];
   if (!/c\s*12\s*[-–]?\s*ts\b/.test(text)) throw new Error('Không nhận diện được mẫu C12-TS. Hãy chọn đúng C12 PDF có lớp chữ hoặc nhập thủ công.');
   // The reporting month is a heading. Signing dates and coverage notes elsewhere
   // in C12 also contain "tháng ... năm ...", but are not additional periods.
-  const periods = lines
+  const periods = cleanLines
     .map(line => folded(line).trim().match(/^(?:ky\s+(?:bao cao|thong bao)\s*:\s*)?thang\s+(\d{1,2})\s+nam\s+(\d{4})\s*$/))
     .filter((match): match is RegExpMatchArray => match !== null)
     .map(match => {
@@ -67,7 +74,7 @@ export function parseC12Lines(lines: string[]): C12Draft {
   if (new Set(codes).size > 1) throw new Error('File có nhiều mã đơn vị khác nhau. Hãy tách theo từng khách hàng.');
   function total(label: RegExp) {
     const candidates: number[] = [];
-    for (const line of lines) {
+    for (const line of cleanLines) {
       if (!label.test(folded(line))) continue;
       const tail = line.trim().match(/(?:^|\s)(\(?[−-]?\d[\d.,]*\)?)[\s]*(?:đ|₫|dong)?$/i);
       if (tail) {

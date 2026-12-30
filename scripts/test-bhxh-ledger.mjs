@@ -167,5 +167,20 @@ const shiftedRow=c12TextLines([
  {str:'744,991',transform:[1,0,0,1,510,397],width:40,height:10},
 ]);
 assert.equal(parseC12Lines(['Mẫu C12-TS',...shiftedRow]).charges,744991,'Handles slight vertical misalignment and spaced header');
+const etxSpaced=parseC12Lines([
+ 'Mẫu\u0003C12-TS',
+ 'Tháng\u000312\u0003năm\u00032026',
+ 'Mã\u0003đơn\u0003vị:\u00031101946684DQG46Q6',
+ 'A Kỳ\u0003trước\u0003mang\u0003sang 75,900 556,600 113,850 746,350',
+ 'B Phát\u0003sinh\u0003trong\u0003kỳ 75,824 556,040 113,127 744,991',
+ 'C Số\u0003tiền\u0003đã\u0003nộp\u0003trong\u0003kỳ 746,350',
+ 'Đ Chuyển\u0003kỳ\u0003sau 75,900 556,600 112,491 744,991',
+]);
+assert.equal(etxSpaced.unitCode,'1101946684DQG46Q6','Normalizes U+0003 control chars used as spaces in BHXH PDFs');
+assert.equal(etxSpaced.period,'2026-12');
+assert.equal(etxSpaced.opening,746350);
+assert.equal(etxSpaced.charges,744991);
+assert.equal(etxSpaced.reportedPaid,746350);
+assert.equal(etxSpaced.reportedClosing,744991);
 await db.close();
 console.log('BHXH ledger: carry-forward, missing months, actual payments, corrections, retries, permissions, audit and C12 parsing passed.');
