@@ -148,5 +148,24 @@ assert.deepEqual(c12TextLines([{str:'Total',transform:[1,0,0,1,30,200]},{str:'B'
 const missingTotal=c12TextLines([{str:'B Phát sinh trong kỳ',transform:[1,0,0,1,10,200]},
  {str:'12,345',transform:[1,0,0,1,300,200],width:40}],500);
 assert.equal(parseC12Lines(['C12-TS',...missingTotal]).charges,null,'Missing total column cannot become the last fund value');
+const modern2026=parseC12Lines(['Mẫu C12-TS','Tháng 12 năm 2026','Mã đơn vị: 1101946684DQG46Q6',
+ 'A Kỳ trước mang sang 75,900 556,600 113,850 746,350',
+ 'B Phát sinh trong kỳ 75,824 556,040 113,127 744,991',
+ 'C Số tiền đã nộp trong kỳ 746,350',
+ 'D Phân bổ tiền đóng 75,824 556,040 114,486 746,350',
+ 'e) Tổng số nộp thiếu là 744,991 đồng, đề nghị đơn vị nộp vào tài khoản chuyên thu']);
+assert.equal(modern2026.unitCode,'1101946684DQG46Q6','Supports unit codes longer than 15 chars');
+assert.equal(modern2026.period,'2026-12');
+assert.equal(modern2026.opening,746350);
+assert.equal(modern2026.charges,744991);
+assert.equal(modern2026.reportedPaid,746350);
+assert.equal(modern2026.reportedClosing,744991,'Falls back to note e) when row Đ cannot be read');
+const shiftedRow=c12TextLines([
+ {str:'BHTNLĐ',transform:[1,0,0,1,420,500],width:45},
+ {str:'C ỘNG',transform:[1,0,0,1,510,502],width:40},
+ {str:'B Phát sinh trong kỳ',transform:[1,0,0,1,10,400],height:10},
+ {str:'744,991',transform:[1,0,0,1,510,397],width:40,height:10},
+]);
+assert.equal(parseC12Lines(['Mẫu C12-TS',...shiftedRow]).charges,744991,'Handles slight vertical misalignment and spaced header');
 await db.close();
 console.log('BHXH ledger: carry-forward, missing months, actual payments, corrections, retries, permissions, audit and C12 parsing passed.');

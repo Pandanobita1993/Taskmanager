@@ -6,34 +6,44 @@ export interface PdfTextItem { str: string; transform: number[]; width?: number;
 const folded = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 // Only plain integers or complete thousands groups; decimals/rates are not money.
 export function parseC12Money(text: string): number | null {
-  const value = text.trim().replace(/\s/g, '').replace(/^\((.+)\)$/, '-$1').replace(/−/g, '-');
+  const value = text.trim().replace(/\s/g, '').replace(/(?:đ|₫|dồng|đồng|dong)$/i, '').replace(/^\((.+)\)$/, '-$1').replace(/−/g, '-');
   if (!/^-?(?:\d{1,15}|\d{1,3}(?:,\d{3})+|\d{1,3}(?:\.\d{3})+)$/.test(value)) return null;
   const number = Number(value.replace(/[.,]/g, ''));
   return Number.isSafeInteger(number) && Math.abs(number) <= 999999999999999 ? number : null;
 }
+const TOTAL_ROW_RE = /^(?:a\.?\s+ky truoc mang sang|b\.?\s+phat sinh trong ky|c\.?\s+so tien da nop trong ky|d\.?\s+chuyen ky sau)\b/;
 export function c12TotalColumnBoundary(items: PdfTextItem[]) {
-  const header = items.find(item => folded(item.str).trim() === 'cong');
-  if (!header) return null;
-  const center = header.transform[4] + (header.width || 0) / 2;
-  const neighbors = items.filter(item => Math.abs(item.transform[5] - header.transform[5]) < 16
-    && /bhtn|bnn/.test(folded(item.str)) && item.transform[4] < header.transform[4]);
-  const previous = neighbors.sort((a, b) => b.transform[4] - a.transform[4])[0];
-  return previous ? (center + previous.transform[4] + (previous.width || 0) / 2) / 2 : null;
+  const headers = items.filter(item => {
+    const clean = folded(item.str).replace(/\s+/g, '');
+    return clean === 'cong' || clean === 'tongcong';
+  });
+  for (const header of [...headers].sort((a, b) => b.transform[4] - a.transform[4])) {
+    const center = header.transform[4] + (header.width || 0) / 2;
+    const neighbors = items.filter(item => Math.abs(item.transform[5] - header.transform[5]) < 24
+      && /bhyt|bhtn|bnn/.test(folded(item.str)) && item.transform[4] < header.transform[4]);
+    const previous = neighbors.sort((a, b) => b.transform[4] - a.transform[4])[0];
+    if (previous) return (center + previous.transform[4] + (previous.width || 0) / 2) / 2;
+  }
+  return null;
 }
 // Keep a missing CỘNG cell unknown rather than taking the last insurance fund.
 export function c12TextLines(items: PdfTextItem[], columnBoundary: number | null = c12TotalColumnBoundary(items)) {
-  const rows: { y: number; items: PdfTextItem[] }[] = [];
+  const rows: { y: number; tol: number; items: PdfTextItem[] }[] = [];
   for (const item of [...items].sort((a, b) => b.transform[5] - a.transform[5] || a.transform[4] - b.transform[4])) {
     if (!item.str.trim()) continue;
-    let row = rows.find(row => Math.abs(row.y - item.transform[5]) <= 2);
-    if (!row) { row = { y: item.transform[5], items: [] }; rows.push(row); }
+    const itemTol = Math.max(3.5, Math.min(6, (item.height || 8) * 0.45));
+    let row = rows.find(row => Math.abs(row.y - item.transform[5]) <= Math.max(row.tol, itemTol));
+    if (!row) { row = { y: item.transform[5], tol: itemTol, items: [] }; rows.push(row); }
     row.items.push(item);
   }
   return rows.sort((a, b) => b.y - a.y).map(row => {
-    const text = row.items.sort((a, b) => a.transform[4] - b.transform[4]).map(item => item.str).join(' ').replace(/\s+/g, ' ').trim();
-    if (/^(?:a\s+ky truoc mang sang|b\s+phat sinh trong ky|c\s+so tien da nop trong ky|d\s+chuyen ky sau)\b/.test(folded(text))) {
-      const totalCell = columnBoundary !== null && row.items.some(item => item.transform[4] + (item.width || 0) / 2 >= columnBoundary && parseC12Money(item.str) !== null);
-      if (!totalCell) return `${text} [Chưa đọc được cột CỘNG]`;
+    const ordered = row.items.sort((a, b) => a.transform[4] - b.transform[4]);
+    const text = ordered.map(item => item.str).join(' ').replace(/\s+/g, ' ').trim();
+    if (TOTAL_ROW_RE.test(folded(text))) {
+      const totalItems = columnBoundary === null ? [] : ordered.filter(item => item.transform[4] + (item.width || 0) / 2 >= columnBoundary && parseC12Money(item.str) !== null);
+      if (!totalItems.length) return `${text} [Chưa đọc được cột CỘNG]`;
+      const rightMost = totalItems[totalItems.length - 1];
+      if (ordered[ordered.length - 1] !== rightMost) return `${text} ${rightMost.str.trim()}`;
     }
     return text;
   });
@@ -53,7 +63,7 @@ export function parseC12Lines(lines: string[]): C12Draft {
   }).filter(Boolean);
   const uniquePeriods = [...new Set(periods)];
   if (uniquePeriods.length > 1) throw new Error('File có nhiều kỳ C12 khác nhau. Hãy tách file theo từng kỳ trước khi đọc.');
-  const codes = [...text.matchAll(/ma\s+don\s+vi\s*:\s*([a-z0-9]{4,15})\b/g)].map(match => match[1].toUpperCase());
+  const codes = [...text.matchAll(/ma\s+don\s+vi\s*:\s*([a-z0-9]{4,30})\b/g)].map(match => match[1].toUpperCase());
   if (new Set(codes).size > 1) throw new Error('File có nhiều mã đơn vị khác nhau. Hãy tách theo từng khách hàng.');
   function total(label: RegExp) {
     const candidates: number[] = [];
@@ -69,10 +79,21 @@ export function parseC12Lines(lines: string[]): C12Draft {
     if (unique.length > 1) { warnings.push('Có dòng tổng không thống nhất; cần kiểm tra số trên C12.'); return null; }
     return unique[0] ?? null;
   }
+  let reportedClosing = total(/^d\.?\s+chuyen ky sau\b/);
+  if (reportedClosing === null) {
+    const noteMatch = text.match(/tong\s+so\s+nop\s+thieu\s+(?:la\s*)?(\(?[−-]?\d[\d.,]*\)?)\s*(?:d|₫|dong)?\b/);
+    if (noteMatch) {
+      const fallback = parseC12Money(noteMatch[1]);
+      if (fallback !== null) {
+        reportedClosing = fallback;
+        warnings.push('Lấy số chuyển kỳ sau từ mục e) cuối thông báo; vui lòng đối chiếu dòng Đ.');
+      }
+    }
+  }
   const result: C12Draft = {
     period: uniquePeriods[0] || null, unitCode: codes[0] || null,
-    opening: total(/^a\s+ky truoc mang sang\b/), charges: total(/^b\s+phat sinh trong ky\b/),
-    reportedPaid: total(/^c\s+so tien da nop trong ky\b/), reportedClosing: total(/^d\s+chuyen ky sau\b/), warnings,
+    opening: total(/^a\.?\s+ky truoc mang sang\b/), charges: total(/^b\.?\s+phat sinh trong ky\b/),
+    reportedPaid: total(/^c\.?\s+so tien da nop trong ky\b/), reportedClosing, warnings,
   };
   if (result.charges === null) warnings.push('Chưa đọc được tổng phát sinh ở dòng B. Hãy nhập theo C12.');
   if (result.opening === null) warnings.push('Chưa đọc được tổng đầu kỳ ở dòng A; không tự coi là 0.');
