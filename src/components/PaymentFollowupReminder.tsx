@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { readCachedProfile } from '../lib/profile';
 import { paymentFollowupUrgency } from '../lib/paymentFollowups';
 import type { PaymentFollowup } from '../lib/paymentFollowups';
+import { formatVnNumber } from '../lib/numberFormat';
 
 interface ScopeCounts {
   unpaid: number;
@@ -41,7 +42,6 @@ export function PaymentFollowupReminder() {
           supabase.rpc('bhxh_followup_portal', { p_staff_id: profile.id, p_summary_only: true }),
         ]);
 
-        // Fallback nếu DB chưa chạy migration thêm tham số p_summary_only cho bhxh_followup_portal
         const bhxhRes = bhxhSummaryRes.error && bhxhSummaryRes.error.code === 'PGRST202'
           ? await supabase.rpc('bhxh_followup_portal', { p_staff_id: profile.id })
           : bhxhSummaryRes;
@@ -90,29 +90,65 @@ export function PaymentFollowupReminder() {
   }, []);
 
   if (!failed && !counts) return null;
+
+  const bhxh = counts?.bhxh || { unpaid: 0, attention: 0, overdue: 0 };
+  const tax = counts?.tax || { unpaid: 0, attention: 0, overdue: 0 };
+  const hasAnyItem = failed || bhxh.unpaid > 0 || bhxh.attention > 0 || bhxh.overdue > 0 || tax.unpaid > 0 || tax.attention > 0 || tax.overdue > 0;
+
+  // Khi không có khoản nào chờ đóng hay đến hạn, ẩn hoàn toàn để giao diện sạch gọn
+  if (!hasAnyItem) return null;
+
+  const hasUrgent = bhxh.attention > 0 || bhxh.overdue > 0 || tax.attention > 0 || tax.overdue > 0;
+
   return (
-    <div className="grid sm:grid-cols-2 gap-3">
-      {(['bhxh', 'tax'] as const).map(scope => {
-        const stat = counts?.[scope] || { unpaid: 0, attention: 0, overdue: 0 };
-        const label = scope === 'bhxh' ? 'BHXH' : 'Thuế';
-        const url = scope === 'bhxh' ? '/insurance?tab=reminders' : '/tax-followups';
-        return (
-          <Link
-            key={scope}
-            to={`${url}${stat.attention ? `${url.includes('?') ? '&' : '?'}filter=attention` : ''}`}
-            className={`flex items-start gap-3 rounded-xl p-4 border text-sm ${stat.attention ? 'bg-amber-50 border-amber-300 text-amber-950' : 'bg-white border-gray-200 text-gray-700'}`}
-          >
-            <BellRing size={20} className="shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold">{label}{stat.attention ? ` · ${stat.attention} khoản cần kiểm tra / nhắc khách` : ''}</p>
-              <p className="text-xs mt-1">
-                {failed ? 'Chưa tải được nhắc đóng. Mở sổ theo dõi để kiểm tra.' : `${stat.unpaid} khoản còn chờ đóng · ${stat.overdue} khoản quá hạn.`}
-              </p>
-            </div>
-            <span className="ml-auto shrink-0 font-semibold text-blue-700 text-xs">Xem →</span>
-          </Link>
-        );
-      })}
+    <div
+      className={`rounded-xl border px-3 py-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs ${
+        hasUrgent
+          ? 'bg-amber-50/90 border-amber-300 text-amber-950'
+          : 'bg-white/95 border-slate-200 text-slate-700'
+      }`}
+    >
+      <span className="inline-flex items-center gap-1.5 font-semibold shrink-0">
+        <BellRing size={14} className={hasUrgent ? 'text-amber-600' : 'text-slate-400'} />
+        Nhắc đóng nghĩa vụ:
+      </span>
+
+      {failed ? (
+        <span className="text-amber-800">
+          Chưa tải được nhắc đóng.{' '}
+          <Link to="/insurance?tab=reminders" className="underline font-semibold text-blue-700">Mở BHXH</Link> ·{' '}
+          <Link to="/tax-followups" className="underline font-semibold text-blue-700">Mở Thuế</Link>
+        </span>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2 flex-1">
+          {(['bhxh', 'tax'] as const).map((scope) => {
+            const stat = counts?.[scope] || { unpaid: 0, attention: 0, overdue: 0 };
+            if (stat.unpaid === 0 && stat.attention === 0 && stat.overdue === 0) return null;
+            const label = scope === 'bhxh' ? 'BHXH' : 'Thuế';
+            const baseUrl = scope === 'bhxh' ? '/insurance?tab=reminders' : '/tax-followups';
+            const targetUrl = `${baseUrl}${stat.attention ? `${baseUrl.includes('?') ? '&' : '?'}filter=attention` : ''}`;
+            return (
+              <Link
+                key={scope}
+                to={targetUrl}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition tabular-nums ${
+                  stat.overdue > 0
+                    ? 'bg-rose-50 border-rose-200 text-rose-900 hover:bg-rose-100'
+                    : stat.attention > 0
+                      ? 'bg-white border-amber-300 text-amber-950 hover:bg-amber-100/70'
+                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <strong>{label}:</strong>
+                {stat.attention > 0 && <span className="font-semibold text-amber-800">{formatVnNumber(stat.attention)} cần nhắc</span>}
+                {stat.overdue > 0 && <span className="font-semibold text-rose-700">· {formatVnNumber(stat.overdue)} quá hạn</span>}
+                {stat.attention === 0 && stat.overdue === 0 && <span>{formatVnNumber(stat.unpaid)} chờ đóng</span>}
+                <span className="text-blue-700 font-semibold ml-0.5">→</span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

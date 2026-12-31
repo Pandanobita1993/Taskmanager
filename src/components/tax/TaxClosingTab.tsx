@@ -8,6 +8,7 @@ import {
 } from '../../lib/taxAccounting';
 import type { TaxClientOption, TaxClosingChecklist } from '../../lib/taxAccounting';
 import { formatVnMoney } from '../../lib/taxXmlParser';
+import { VnMoneyInput } from '../VnMoneyInput';
 
 interface TaxClosingTabProps {
   clients: TaxClientOption[];
@@ -197,21 +198,19 @@ export default function TaxClosingTab({ clients, selectedClientId }: TaxClosingT
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
                   <label className="block text-xs">
                     <span className="text-gray-600 font-medium">Ước tính thuế TNDN cả năm (đ)</span>
-                    <input
-                      type="number"
-                      min={0}
+                    <VnMoneyInput
                       value={cl.tndn_estimated_year ?? ''}
-                      onChange={e => patchClient(client, { tndn_estimated_year: e.target.value === '' ? null : Number(e.target.value) })}
+                      onValueChange={raw => patchClient(client, { tndn_estimated_year: raw === '' ? null : Number(raw) })}
+                      placeholder="VD: 50.000.000"
                       className="mt-1 w-full px-2.5 py-1.5 border border-gray-300 rounded bg-white text-xs font-mono"
                     />
                   </label>
                   <label className="block text-xs">
                     <span className="text-gray-600 font-medium">Đã tạm nộp TNDN 4 quý (đ)</span>
-                    <input
-                      type="number"
-                      min={0}
+                    <VnMoneyInput
                       value={cl.tndn_prepaid_q1_q4 ?? ''}
-                      onChange={e => patchClient(client, { tndn_prepaid_q1_q4: e.target.value === '' ? null : Number(e.target.value) })}
+                      onValueChange={raw => patchClient(client, { tndn_prepaid_q1_q4: raw === '' ? null : Number(raw) })}
+                      placeholder="VD: 40.000.000"
                       className="mt-1 w-full px-2.5 py-1.5 border border-gray-300 rounded bg-white text-xs font-mono"
                     />
                   </label>

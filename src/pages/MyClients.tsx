@@ -8,6 +8,8 @@ import { dedupeInternalCompanyClients } from '../components/newTask/newTaskConst
 import { clientDetailUpdates } from '../lib/clientDetails';
 import { clientOrderKey, orderClients, readClientOrder, saveClientOrder } from '../lib/clientOrder';
 import { ClientOrderModal } from '../components/ClientOrderModal';
+import { VnMoneyInput } from '../components/VnMoneyInput';
+import { formatVnNumber } from '../lib/numberFormat';
 
 export default function MyClients() {
   const [clients, setClients] = useState<any[]>([]);
@@ -228,21 +230,19 @@ export default function MyClients() {
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <div>
                         <label className="block text-sm mb-1 text-gray-700 font-medium">Phí DV Kế toán (VNĐ/tháng)</label>
-                        <input 
-                          type="number" 
+                        <VnMoneyInput 
                           value={editingClient.accounting_fee ?? ''} 
-                          onChange={e => setEditingClient({...editingClient, accounting_fee: Number(e.target.value)})} 
-                          placeholder="VD: 1500000" 
+                          onValueChange={raw => setEditingClient({...editingClient, accounting_fee: raw === '' ? 0 : Number(raw)})} 
+                          placeholder="VD: 1.500.000" 
                           className="w-full px-3 py-2 border rounded-md" 
                         />
                       </div>
                       <div>
                         <label className="block text-sm mb-1 text-gray-700 font-medium">Phí DV BHXH (VNĐ/tháng)</label>
-                        <input 
-                          type="number" 
+                        <VnMoneyInput 
                           value={editingClient.insurance_fee ?? ''} 
-                          onChange={e => setEditingClient({...editingClient, insurance_fee: Number(e.target.value)})} 
-                          placeholder="VD: 500000" 
+                          onValueChange={raw => setEditingClient({...editingClient, insurance_fee: raw === '' ? 0 : Number(raw)})} 
+                          placeholder="VD: 500.000" 
                           className="w-full px-3 py-2 border rounded-md" 
                         />
                       </div>
@@ -352,13 +352,13 @@ export default function MyClients() {
                     {c.accounting_fee > 0 && (
                       <div className="flex justify-between border-b pb-1 text-xs text-emerald-700">
                         <span>Phí kế toán:</span>
-                        <span className="font-bold">{c.accounting_fee.toLocaleString('vi-VN')} đ/tháng</span>
+                        <span className="font-bold tabular-nums">{formatVnNumber(c.accounting_fee)} đ/tháng</span>
                       </div>
                     )}
                     {c.insurance_fee > 0 && (
                       <div className="flex justify-between border-b pb-1 text-xs text-purple-700">
                         <span>Phí BHXH:</span>
-                        <span className="font-bold">{c.insurance_fee.toLocaleString('vi-VN')} đ/tháng</span>
+                        <span className="font-bold tabular-nums">{formatVnNumber(c.insurance_fee)} đ/tháng</span>
                       </div>
                     )}
                   </>

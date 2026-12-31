@@ -1,5 +1,6 @@
 import type { BhxhUnit, BhxhUnitKind } from './bhxhUnits';
 import type { TransferDetails } from './bhxhAgencies';
+import { formatVnNumber } from './numberFormat';
 export const PAYMENT_KINDS = [
   ['bhxh', 'BHXH'], ['thue_gtgt', 'Thuế GTGT'], ['thue_tncn', 'Thuế TNCN'],
   ['thue_tndn', 'Thuế TNDN'], ['thue_khac', 'Thuế khác'],
@@ -44,7 +45,7 @@ export const FOLLOWUP_URGENCY_LABELS = {
   overdue: 'Quá hạn đóng', promise_missed: 'Đã qua ngày khách hẹn', reminder: 'Đến ngày nhắc lại', due_soon: 'Đến hạn trong 3 ngày',
 };
 export const followupKindLabel = (kind: PaymentKind) => PAYMENT_KINDS.find(([key]) => key === kind)?.[1] || kind;
-export const followupAmountLabel = (amount: number | null) => amount === null ? 'Chưa xác định số tiền' : `${new Intl.NumberFormat('vi-VN').format(amount)} đ`;
+export const followupAmountLabel = (amount: number | null) => amount === null ? 'Chưa xác định số tiền' : `${formatVnNumber(amount)} đ`;
 export const FOLLOWUP_ACTION_LABELS: Record<PaymentAction, string> = {
   save: 'Lưu thông tin khoản đóng', notify: 'Đã báo / nhắc khách', promise: 'Ghi nhận khách hẹn đóng',
   paid: 'Xác nhận đã đóng', reopen: 'Mở lại theo dõi', cancel: 'Ngừng theo dõi',

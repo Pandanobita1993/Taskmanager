@@ -4,9 +4,10 @@ import type { FormEvent } from 'react';
 import { Bell, Plus, RefreshCw, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { readCachedProfile } from '../lib/profile';
+import { formatVnCurrency } from '../lib/numberFormat';
 
 const STATUS: Record<string, string> = { submitted: 'Chờ quản lý kiểm tra', in_review: 'Đang kiểm tra', needs_changes: 'Cần bổ sung', approved: 'Đã duyệt' };
-const money = (n: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(n);
+const money = (n: number) => formatVnCurrency(n);
 const day = (value?: string) => value ? new Date(value.length === 10 ? value + 'T00:00:00+07:00' : value).toLocaleDateString('vi-VN') : '—';
 const emptyForm = { id: '', client_id: '', title: '', details: '', period: '', due_date: '', report_url: '' };
 function safeUrl(value: string) { try { const u = new URL(value); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; } }

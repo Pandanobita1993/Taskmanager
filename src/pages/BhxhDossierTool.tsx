@@ -18,6 +18,8 @@ import {
   X
 } from 'lucide-react';
 import ClientSelect from '../components/ClientSelect';
+import { VnMoneyInput } from '../components/VnMoneyInput';
+import { formatVnNumber } from '../lib/numberFormat';
 import { supabase } from '../lib/supabase';
 import { readCachedProfile } from '../lib/profile';
 import type { BhxhClient } from '../lib/bhxhLedger';
@@ -133,7 +135,7 @@ function saveLocalDossiers(data: Record<string, BhxhUnitDossier>) {
   }
 }
 
-const fmtMoney = (val: number) => new Intl.NumberFormat('vi-VN').format(Math.round(val || 0));
+const fmtMoney = (val: number) => formatVnNumber(Math.round(val || 0));
 
 export default function BhxhDossierTool({
   clients,
@@ -1215,19 +1217,17 @@ export default function BhxhDossierTool({
 
               <label className="block text-xs font-medium">
                 Lương cơ bản (đồng) *
-                <input
-                  type="number"
+                <VnMoneyInput
                   value={editingEmp.baseSalary}
-                  onChange={(e) => setEditingEmp({ ...editingEmp, baseSalary: Number(e.target.value) || 0 })}
+                  onValueChange={(raw) => setEditingEmp({ ...editingEmp, baseSalary: Number(raw) || 0 })}
                   className={input}
                 />
               </label>
               <label className="block text-xs font-medium">
                 Phụ cấp lương (đồng)
-                <input
-                  type="number"
+                <VnMoneyInput
                   value={editingEmp.allowance}
-                  onChange={(e) => setEditingEmp({ ...editingEmp, allowance: Number(e.target.value) || 0 })}
+                  onValueChange={(raw) => setEditingEmp({ ...editingEmp, allowance: Number(raw) || 0 })}
                   className={input}
                 />
               </label>

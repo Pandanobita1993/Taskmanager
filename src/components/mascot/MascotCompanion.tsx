@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Flame, Moon, Pencil, Sparkles, Sun, X } from 'lucide-react';
+import { Check, Flame, Minimize2, Moon, Pencil, Sparkles, Sun, X } from 'lucide-react';
 import type { UserProfile } from '../../lib/profile';
 import {
   ENABLE_EGG_INCUBATION,
@@ -57,7 +57,24 @@ const MascotCompanionInner: React.FC<{ profile: UserProfile; userKey: string; ri
   const [state, setState] = useState<MascotState>(() => loadMascotState(userKey, profile.fullName));
   const [stats, setStats] = useState<MascotTaskStats>(DEFAULT_STATS);
   const [isOpen, setIsOpen] = useState(false);
-  const [showBubble, setShowBubble] = useState(true);
+  const [showBubble, setShowBubble] = useState(false);
+  const [isMinimized, setIsMinimized] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('taskflow_mascot_minimized') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleMinimized = (next: boolean) => {
+    setIsMinimized(next);
+    if (next) setIsOpen(false);
+    try {
+      localStorage.setItem('taskflow_mascot_minimized', String(next));
+    } catch {
+      // ignore storage errors
+    }
+  };
   const [activeTab, setActiveTab] = useState<'attendance' | 'wardrobe'>('attendance');
   const [selectedMood, setSelectedMood] = useState<MascotMood>(
     () => loadMascotState(userKey, profile.fullName).todayRecord?.mood || 'fire'
@@ -553,6 +570,26 @@ const MascotCompanionInner: React.FC<{ profile: UserProfile; userKey: string; ri
       )}
 
       {/* Big Capybara Living Directly on the Right-Side Background */}
+      {isMinimized ? (
+        <div className="pointer-events-auto flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => toggleMinimized(false)}
+            className="bg-[#FFFBEB]/95 hover:bg-amber-100 border border-amber-300 text-amber-950 text-[11px] font-bold px-3 py-1.5 rounded-full shadow-md whitespace-nowrap transition flex items-center gap-1.5"
+            title={`Mở lại linh vật ${state.petName}`}
+          >
+            {!isCheckedIn ? (
+              <span>☀️ Điểm danh</span>
+            ) : (
+              <>
+                <span>🍊 {state.tangerines}</span>
+                <span>·</span>
+                <span>🔥 {state.streak}</span>
+              </>
+            )}
+          </button>
+        </div>
+      ) : (
       <div className="pointer-events-auto flex flex-col items-end gap-1.5">
         {!isOpen && showBubble && (
           <div
@@ -655,9 +692,19 @@ const MascotCompanionInner: React.FC<{ profile: UserProfile; userKey: string; ri
           >
             🧡
           </button>
+          <button
+            type="button"
+            onClick={() => toggleMinimized(true)}
+            className="bg-white/90 hover:bg-slate-100 border border-slate-200 text-slate-500 hover:text-slate-800 p-1 rounded-full shadow-sm transition"
+            title="Thu nhỏ linh vật cho gọn màn hình"
+            aria-label="Thu nhỏ linh vật"
+          >
+            <Minimize2 size={11} />
+          </button>
         </div>
         </div>
       </div>
+      )}
     </div>
   );
 };

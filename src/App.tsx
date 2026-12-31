@@ -1,6 +1,21 @@
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, Navigate, useLocation } from 'react-router-dom';
-import { Clock, BarChart3, Settings as SettingsIcon, Menu, Bell, Shield, Building2, CalendarClock, LogOut, Megaphone } from 'lucide-react';
+import {
+  BarChart3,
+  Settings as SettingsIcon,
+  Menu,
+  Shield,
+  Building2,
+  CalendarClock,
+  LogOut,
+  Megaphone,
+  LayoutDashboard,
+  ReceiptText,
+  Wallet,
+  PanelLeftClose,
+  PanelLeftOpen,
+  UserCog,
+} from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { cacheProfile, defaultProfile, PROFILE_CACHE_KEY, readCachedProfile } from './lib/profile';
 import { getOffice } from './lib/offices';
@@ -22,16 +37,25 @@ const SettingsPage = lazy(() => import('./pages/Settings'));
 const AdminPage = lazy(() => import('./pages/Admin'));
 const MascotCompanion = lazy(() => import('./components/mascot/MascotCompanion').then(m => ({ default: m.MascotCompanion })));
 
-const ANNOUNCEMENTS_RAIL_KEY = 'taskflow_announcements_rail_open';
+const ANNOUNCEMENTS_RAIL_KEY = 'taskflow_announcements_rail_v2_open';
+const SIDEBAR_COLLAPSED_KEY = 'taskflow_sidebar_collapsed';
 
 function Layout({ profile, onLogout, children }: { profile: UserProfile; onLogout: () => Promise<void>; children: React.ReactNode }) {
   const [customBgUrl, setCustomBgUrl] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // Mặc định thu gọn bảng thông báo bên phải để nhường tối đa không gian làm việc
   const [desktopRailOpen, setDesktopRailOpen] = useState<boolean>(() => {
     try {
-      return localStorage.getItem(ANNOUNCEMENTS_RAIL_KEY) !== 'false';
+      return localStorage.getItem(ANNOUNCEMENTS_RAIL_KEY) === 'true';
     } catch {
-      return true;
+      return false;
+    }
+  });
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true';
+    } catch {
+      return false;
     }
   });
   const [mobileAnnouncementsOpen, setMobileAnnouncementsOpen] = useState(false);
@@ -50,6 +74,18 @@ function Layout({ profile, onLogout, children }: { profile: UserProfile; onLogou
     });
   }, []);
 
+  const toggleSidebarCollapsed = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  }, []);
+
   useEffect(() => {
     if (profile.background === CUSTOM_BG_SENTINEL) {
       void loadCustomBackground().then(bg => setCustomBgUrl(bg));
@@ -61,121 +97,157 @@ function Layout({ profile, onLogout, children }: { profile: UserProfile; onLogou
   useEffect(() => setMobileMenuOpen(false), [location.pathname]);
 
   const navLinkClass = (path: string) =>
-    `flex items-center gap-2 px-3 py-2 rounded-md font-medium transition ${
+    `flex items-center ${sidebarCollapsed ? 'md:justify-center md:px-2' : 'px-2.5'} gap-2.5 py-2 rounded-lg font-medium transition ${
       location.pathname === path
-        ? 'bg-blue-50 text-blue-700'
-        : 'text-gray-600 hover:bg-gray-50'
+        ? 'bg-blue-600 text-white shadow-2xs'
+        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
     }`;
 
-  const resolvedBg = profile.background === CUSTOM_BG_SENTINEL ? customBgUrl : (profile.background || 'bg-gray-50');
+  const resolvedBg = profile.background === CUSTOM_BG_SENTINEL ? customBgUrl : (profile.background || 'bg-slate-50');
   const isCustomBg = resolvedBg.startsWith('url(');
-  const bgClass = isCustomBg ? 'bg-contain bg-no-repeat bg-center' : (resolvedBg || 'bg-gray-50');
-  const bgStyle = isCustomBg ? { backgroundImage: resolvedBg, backgroundColor: '#f3f4f6' } : {};
+  const bgClass = isCustomBg ? 'bg-contain bg-no-repeat bg-center' : (resolvedBg || 'bg-slate-50');
+  const bgStyle = isCustomBg ? { backgroundImage: resolvedBg, backgroundColor: '#f8fafc' } : {};
+
+  const primaryNav = [
+    { to: '/', label: 'Bảng điều khiển', icon: LayoutDashboard },
+    { to: '/recurring-tasks', label: 'Việc định kỳ', icon: CalendarClock },
+    { to: '/my-clients', label: 'Khách hàng', icon: Building2 },
+  ];
+
+  const domainNav = [
+    { to: '/insurance', label: 'Theo dõi BHXH', icon: Shield },
+    { to: '/tax-followups', label: 'Kế toán thuế', icon: ReceiptText },
+    { to: '/coordination', label: 'Công nợ & duyệt', icon: Wallet },
+    { to: '/reports', label: 'Xuất báo cáo', icon: BarChart3 },
+  ];
 
   return (
     <div className={`flex h-screen font-sans transition-colors ${bgClass}`} style={bgStyle}>
       {mobileMenuOpen && <button aria-label="Đóng menu" className="fixed inset-0 z-40 bg-black/35 md:hidden" onClick={() => setMobileMenuOpen(false)} />}
-      <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-white/95 border-r border-gray-200/80 flex flex-col shadow-xl transition-transform md:static md:w-[170px] md:translate-x-0 ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="p-2 border-b border-gray-200/70">
-          <h2 className="text-base font-bold text-blue-600 flex items-center gap-1 justify-center">
-            <BarChart3 size={16} />
-            TaskFlow
-          </h2>
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-60 bg-white/95 backdrop-blur-xs border-r border-slate-200/80 flex flex-col shadow-xl md:shadow-none transition-all duration-200 md:static ${
+          sidebarCollapsed ? 'md:w-[58px]' : 'md:w-[178px]'
+        } md:translate-x-0 ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}
+      >
+        <div className={`h-11 px-2.5 border-b border-slate-200/70 flex items-center ${sidebarCollapsed ? 'md:justify-center' : 'justify-between'}`}>
+          <Link
+            to="/"
+            className={`text-sm font-bold text-blue-600 flex items-center gap-1.5 truncate ${sidebarCollapsed ? 'md:hidden' : ''}`}
+          >
+            <BarChart3 size={16} className="shrink-0" />
+            <span>TaskFlow</span>
+          </Link>
+          <button
+            type="button"
+            onClick={toggleSidebarCollapsed}
+            title={sidebarCollapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
+            aria-label={sidebarCollapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
+            className="hidden md:inline-flex p-1.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+          >
+            {sidebarCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          </button>
         </div>
-        <nav className="flex-1 p-2 flex flex-col gap-1 text-[13px]">
-          <Link to="/" className={navLinkClass('/')} onClick={() => setMobileMenuOpen(false)}>
-            <Clock size={16} />
-            Bảng điều khiển
-          </Link>
-          <Link to="/reports" className={navLinkClass('/reports')} onClick={() => setMobileMenuOpen(false)}>
-            <BarChart3 size={16} />
-            Xuất báo cáo
-          </Link>
-          <Link to="/recurring-tasks" className={navLinkClass('/recurring-tasks')} onClick={() => setMobileMenuOpen(false)}>
-            <CalendarClock size={16} /> Công việc định kỳ
-          </Link>
-          <Link to="/coordination" className={navLinkClass('/coordination')} onClick={() => setMobileMenuOpen(false)}>
-            <Bell size={16} />
-            Công nợ & yêu cầu
-          </Link>
-          <Link to="/insurance" className={navLinkClass('/insurance')} onClick={() => setMobileMenuOpen(false)}>
-            <Shield size={16} /> Theo dõi BHXH
-          </Link>
-          <Link to="/tax-followups" className={navLinkClass('/tax-followups')} onClick={() => setMobileMenuOpen(false)}>
-            <Bell size={16} /> Kế toán thuế
-          </Link>
-          <Link to="/my-clients" className={navLinkClass('/my-clients')} onClick={() => setMobileMenuOpen(false)}>
-            <Building2 size={16} />
-            Khách hàng
-          </Link>
 
-          <div className="mt-auto flex flex-col gap-1 border-t border-gray-100 pt-2">
+        <nav className="flex-1 p-2 flex flex-col gap-0.5 text-[13px] overflow-y-auto">
+          {!sidebarCollapsed && <p className="px-2.5 pt-1 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hidden md:block">Công việc</p>}
+          {primaryNav.map(({ to, label, icon: Icon }) => (
+            <Link key={to} to={to} title={label} className={navLinkClass(to)} onClick={() => setMobileMenuOpen(false)}>
+              <Icon size={16} className="shrink-0" />
+              <span className={sidebarCollapsed ? 'md:hidden' : 'truncate'}>{label}</span>
+            </Link>
+          ))}
+
+          <div className="my-1.5 border-t border-slate-100" />
+          {!sidebarCollapsed && <p className="px-2.5 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 hidden md:block">Nghiệp vụ</p>}
+          {domainNav.map(({ to, label, icon: Icon }) => (
+            <Link key={to} to={to} title={label} className={navLinkClass(to)} onClick={() => setMobileMenuOpen(false)}>
+              <Icon size={16} className="shrink-0" />
+              <span className={sidebarCollapsed ? 'md:hidden' : 'truncate'}>{label}</span>
+            </Link>
+          ))}
+
+          <div className="mt-auto flex flex-col gap-0.5 border-t border-slate-100 pt-2">
             {isHrOrSysAdmin(profile.systemRole) && (
-              <Link to="/admin" className={navLinkClass('/admin')} onClick={() => setMobileMenuOpen(false)}>
-                <Shield size={16} />
-                Quản lý
+              <Link to="/admin" title="Quản lý" className={navLinkClass('/admin')} onClick={() => setMobileMenuOpen(false)}>
+                <UserCog size={16} className="shrink-0" />
+                <span className={sidebarCollapsed ? 'md:hidden' : 'truncate'}>Quản lý</span>
               </Link>
             )}
-            <Link to="/settings" className={navLinkClass('/settings')} onClick={() => setMobileMenuOpen(false)}>
-              <SettingsIcon size={16} />
-              Cài đặt
+            <Link to="/settings" title="Cài đặt" className={navLinkClass('/settings')} onClick={() => setMobileMenuOpen(false)}>
+              <SettingsIcon size={16} className="shrink-0" />
+              <span className={sidebarCollapsed ? 'md:hidden' : 'truncate'}>Cài đặt</span>
             </Link>
             <button
               type="button"
+              title="Đăng xuất"
               onClick={() => void onLogout()}
-              className="flex items-center gap-2 px-3 py-2 rounded-md font-medium text-rose-600 hover:bg-rose-50 transition text-left"
+              className={`flex items-center ${sidebarCollapsed ? 'md:justify-center md:px-2' : 'px-2.5'} gap-2.5 py-2 rounded-lg font-medium text-rose-600 hover:bg-rose-50 transition text-left`}
             >
-              <LogOut size={16} />
-              Đăng xuất
+              <LogOut size={16} className="shrink-0" />
+              <span className={sidebarCollapsed ? 'md:hidden' : 'truncate'}>Đăng xuất</span>
             </button>
           </div>
         </nav>
       </aside>
 
-      <main className="min-w-0 flex-1 flex flex-col overflow-hidden bg-white/15">
-        <header className="relative z-40 bg-white/90 border-b border-gray-200/70 py-2 px-4 flex items-center justify-between md:justify-end shadow-sm">
-          <button type="button" aria-label="Mở menu" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(true)} className="md:hidden text-gray-600 p-2 -ml-2">
-            <Menu size={20} />
+      <main className="min-w-0 flex-1 flex flex-col overflow-hidden bg-white/20">
+        <header className="relative z-40 h-11 bg-white/95 backdrop-blur-xs border-b border-slate-200/70 px-3 sm:px-4 flex items-center justify-between md:justify-end">
+          <button type="button" aria-label="Mở menu" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(true)} className="md:hidden text-slate-600 p-1.5 -ml-1.5">
+            <Menu size={19} />
           </button>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             {profile.isSetupComplete && (
-              <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 bg-white border border-gray-200/80 rounded-md text-[11px] text-gray-600 shadow-2xs">
+              <div className="hidden lg:flex items-center gap-1.5 px-2 py-0.5 bg-slate-50 border border-slate-200/80 rounded-md text-[11px] text-slate-600">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                <span className="font-medium text-gray-500">Lưu trữ:</span>
-                <span className="font-medium text-blue-700 max-w-[150px] truncate" title={profile.storagePath || 'Downloads'}>
+                <span className="text-slate-500">Lưu:</span>
+                <span className="font-medium text-blue-700 max-w-[130px] truncate" title={profile.storagePath || 'Downloads'}>
                   {profile.storagePath || 'Downloads'}
                 </span>
               </div>
             )}
+
+            <button
+              type="button"
+              onClick={() => {
+                if (window.innerWidth >= 1280) {
+                  toggleDesktopRail();
+                } else {
+                  setMobileAnnouncementsOpen(true);
+                }
+              }}
+              aria-label="Thông báo nội bộ"
+              title="Bật / tắt bảng thông báo nội bộ"
+              className={`relative inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                desktopRailOpen
+                  ? 'border-blue-300 bg-blue-50 text-blue-700'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <Megaphone size={14} />
+              <span className="hidden sm:inline">Thông báo</span>
+              {announcementCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold leading-none tabular-nums">
+                  {announcementCount}
+                </span>
+              )}
+            </button>
+
+            <div className="h-4 w-px bg-slate-200 hidden sm:block" />
+
             <div className="text-right hidden sm:block">
-              <p className="text-[13px] font-medium text-gray-800 leading-tight flex items-center justify-end gap-1.5">
+              <p className="text-xs font-semibold text-slate-800 leading-tight flex items-center justify-end gap-1.5">
                 {profile.employmentStatus && profile.employmentStatus !== 'official' && (
-                  <span className={`px-1.5 py-0.5 text-[10px] font-semibold rounded border ${EMPLOYMENT_STATUS_META[profile.employmentStatus].badgeClass}`}>
+                  <span className={`px-1.5 py-0.2 text-[10px] font-semibold rounded border ${EMPLOYMENT_STATUS_META[profile.employmentStatus].badgeClass}`}>
                     {EMPLOYMENT_STATUS_META[profile.employmentStatus].label}
                   </span>
                 )}
                 {profile.fullName || 'Người dùng'}
               </p>
-              <p className="text-[11px] text-gray-500 leading-tight">{profile.department} · {getOffice(profile.office)}</p>
+              <p className="text-[10px] text-slate-500 leading-tight">{profile.department} · {getOffice(profile.office)}</p>
             </div>
-            <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold uppercase text-sm shadow-2xs">
+            <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold uppercase text-xs">
               {profile.fullName ? profile.fullName.charAt(0) : 'U'}
             </div>
-            <button
-              type="button"
-              onClick={() => setMobileAnnouncementsOpen(true)}
-              aria-label="Mở thông báo nội bộ"
-              title="Thông báo nội bộ"
-              className="xl:hidden relative inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-blue-50 hover:text-blue-700"
-            >
-              <Megaphone size={15} />
-              <span className="hidden sm:inline">Thông báo</span>
-              {announcementCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold leading-none">
-                  {announcementCount}
-                </span>
-              )}
-            </button>
           </div>
         </header>
         <div className="flex-1 min-h-0 flex overflow-hidden">

@@ -75,7 +75,7 @@ try {
  failSave=true;
  await dialog.getByRole('button',{name:'Lưu theo dõi'}).click();
  await expect(dialog.getByRole('alert')).toContainText('chưa lưu được');
- await expect(dialog.getByLabel('Số tiền cần đóng (đồng)')).toHaveValue('4500000');
+ await expect(dialog.getByLabel('Số tiền cần đóng (đồng)')).toHaveValue('4.500.000');
  failSave=false;
  await dialog.getByRole('button',{name:'Lưu theo dõi'}).click();
  await expect(page.getByRole('dialog')).toHaveCount(0);

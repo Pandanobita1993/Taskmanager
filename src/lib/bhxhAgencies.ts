@@ -1,4 +1,5 @@
 import catalogue from './vietnamBanks.json' with { type: 'json' };
+import { formatVnNumber } from './numberFormat';
 
 export const VIETNAM_PROVINCES = [
   ['01', 'Thành phố Hà Nội'], ['04', 'Tỉnh Cao Bằng'], ['08', 'Tỉnh Tuyên Quang'], ['11', 'Tỉnh Điện Biên'],
@@ -79,7 +80,7 @@ export function transferSnapshot(agency: BhxhAgency, account: AgencyAccount, mem
 }
 export function transferMessage(client: string, period: string, amount: number | null, details: TransferDetails) {
   return [`Kính gửi ${client},`, `Mã đơn vị: ${details.unit_code}`,
-    `Số tiền cần đóng: ${amount == null ? 'Chưa xác định' : new Intl.NumberFormat('vi-VN').format(amount) + ' đồng'}`,
+    `Số tiền cần đóng: ${amount == null ? 'Chưa xác định' : formatVnNumber(amount) + ' đồng'}`,
     `Đóng cho kỳ: ${period}`, `Cú pháp: ${details.memo}`, `Tên tài khoản nhận: ${details.account_name}`, `Số tài khoản: ${details.account_no}`,
     `Ngân hàng: ${details.bank_name}${details.branch ? ' — ' + details.branch : ''}`,
     'Sau khi đóng, vui lòng gửi lại ảnh chứng từ để đối chiếu.'].join('\n');

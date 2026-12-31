@@ -1,4 +1,5 @@
 import type { BhxhUnit, BhxhUnitKind } from './bhxhUnits';
+import { formatVnNumber } from './numberFormat';
 export interface BhxhClient { id: string; name: string; tax_code: string; ins_code: string | null; archived: boolean; participating?: boolean; units?: BhxhUnit[] }
 export interface BhxhPeriod {
   unit_id?: string; unit_code?: string; unit_kind?: BhxhUnitKind | null;
@@ -20,7 +21,7 @@ export interface BhxhEvent {
   request_id: string; entity_type: 'period' | 'payment'; action: 'save' | 'void' | 'restore';
   actor_name: string; created_at: string; note: string; snapshot: Record<string, any>;
 }
-export const bhxhMoney = (value: number | null) => value == null ? 'Thiếu thông tin' : `${new Intl.NumberFormat('vi-VN').format(value)} đ`;
+export const bhxhMoney = (value: number | null) => value == null ? 'Thiếu thông tin' : `${formatVnNumber(value)} đ`;
 export const bhxhMonthLabel = (value: string) => `${value.slice(5, 7)}/${value.slice(0, 4)}`;
 export function missingCurrentBhxhC12(portal: BhxhPortal) {
   const current = portal.today.slice(0, 7);

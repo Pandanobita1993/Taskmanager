@@ -79,8 +79,8 @@ export function TaskHistoryCard({ task, onEdit, onOpenProof }: TaskHistoryCardPr
             <Eye size={14} /> Xem ảnh
           </button>
         )}
-        <button type="button" onClick={onEdit} className="inline-flex items-center gap-1.5 text-xs text-gray-700 hover:bg-gray-200 bg-white px-3 py-1.5 rounded-lg border border-gray-200 font-semibold">
-          <Pencil size={14} /> Sửa / xem log
+        <button type="button" onClick={onEdit} className="inline-flex items-center gap-1.5 text-xs text-blue-700 hover:bg-blue-50 bg-white px-3 py-1.5 rounded-lg border border-blue-200 font-semibold">
+          <Pencil size={14} /> {!hasProof ? 'Bổ sung bằng chứng / sửa' : 'Sửa / xem log'}
         </button>
       </div>
     </article>

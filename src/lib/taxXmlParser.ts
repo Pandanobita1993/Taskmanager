@@ -451,7 +451,9 @@ export function parseTaxXmlString(xmlText: string, fileName = 'tokhai.xml'): Par
   };
 }
 
+import { formatVnNumber } from './numberFormat';
+
 export function formatVnMoney(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '—';
-  return new Intl.NumberFormat('vi-VN').format(Math.round(value));
+  return formatVnNumber(Math.round(value));
 }

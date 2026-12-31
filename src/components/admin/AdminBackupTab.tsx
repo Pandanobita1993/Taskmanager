@@ -29,6 +29,7 @@ import {
   type InspectedBackupPackage,
   type RestoreTableReport,
 } from '../../lib/adminBackup';
+import { formatVnNumber } from '../../lib/numberFormat';
 
 function formatDateTimeVN(iso?: string | null): string {
   if (!iso) return 'Chưa từng sao lưu';
@@ -233,7 +234,7 @@ export function AdminBackupTab() {
       setLastSummary(summary);
       setNotice({
         tone: 'ok',
-        text: `Đã sao lưu thành công ${summary.tableCount} bảng (${summary.totalRows.toLocaleString('vi-VN')} dòng) và ${summary.storageSaved} file bằng chứng vào "${summary.folderName}" (đủ cả định dạng Mở CSV/JSON + Đóng SQL)!`,
+        text: `Đã sao lưu thành công ${summary.tableCount} bảng (${formatVnNumber(summary.totalRows)} dòng) và ${summary.storageSaved} file bằng chứng vào "${summary.folderName}" (đủ cả định dạng Mở CSV/JSON + Đóng SQL)!`,
       });
       await reloadAll();
     } catch (err) {
@@ -444,7 +445,7 @@ export function AdminBackupTab() {
                 <span className="text-indigo-700 font-mono">{localFolder || 'Chưa chọn thư mục'}</span>
               </p>
               <p className="text-xs text-gray-600 mt-0.5">
-                Quy mô hiện tại: <strong>{catalog?.tables.length || 0} bảng</strong> (~{totalCatalogRows.toLocaleString('vi-VN')} dòng) &{' '}
+                Quy mô hiện tại: <strong>{catalog?.tables.length || 0} bảng</strong> (~{formatVnNumber(totalCatalogRows)} dòng) &{' '}
                 <strong>{catalog?.storageObjects.length || 0} file ảnh bằng chứng</strong>.
                 {localFolder && !permissionGranted && ' (Trình duyệt sẽ hỏi quyền ghi khi bấm Sao lưu)'}
               </p>
@@ -684,7 +685,7 @@ powershell -ExecutionPolicy Bypass -File .\\scripts\\backup\\schedule-task.ps1 -
                     <span className="text-gray-400 mr-2">{i + 1}.</span>
                     {t.name}
                   </span>
-                  <span className="font-semibold text-gray-600">{t.rows.toLocaleString('vi-VN')} dòng</span>
+                  <span className="font-semibold text-gray-600 tabular-nums">{formatVnNumber(t.rows)} dòng</span>
                 </div>
               ))}
             </div>
@@ -706,7 +707,7 @@ powershell -ExecutionPolicy Bypass -File .\\scripts\\backup\\schedule-task.ps1 -
                       <span className="text-gray-500 font-normal">{formatDateTimeVN(log.created_at)}</span>
                     </div>
                     <p className="text-gray-600">
-                      Máy: {log.machine_label || '-'} • {log.table_count} bảng ({Number(log.total_rows || 0).toLocaleString('vi-VN')} dòng) •{' '}
+                      Máy: {log.machine_label || '-'} • {log.table_count} bảng ({formatVnNumber(Number(log.total_rows || 0))} dòng) •{' '}
                       {log.storage_files} file ảnh • {log.trigger_mode === 'scheduled_auto' ? 'Tự động định kỳ' : 'Thủ công'}
                     </p>
                   </div>

@@ -1,5 +1,6 @@
 export const labels={submitted:'Chờ kiểm tra',in_review:'Đang kiểm tra',needs_changes:'Cần bổ sung',approved:'Đã duyệt',confirmed:'Đã nhận tiền',not_received:'Chưa ghi nhận tiền'};
-export const money=value=>new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND',maximumFractionDigits:0}).format(Number(value)||0);
+export const formatVnInt=value=>{const n=Math.round(Number(value)||0);const neg=n<0;return (neg?'-':'')+String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g,'.');};
+export const money=value=>`${formatVnInt(value)} đ`;
 export const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 export const date=value=>value?new Date(value.length===10?value+'T00:00:00+07:00':value).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'—';
 export const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
